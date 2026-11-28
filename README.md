@@ -1,0 +1,41 @@
+# UNIT Smart Home · Primeros pasos
+
+Sitio de una sola página para el kit UNIT Smart Home (AR4623): carga de firmware desde el navegador, centrado del servo, armado paso a paso, mapa interactivo de pines, checklist antes de enchufar y solución de fallas.
+
+Misma base que Pulsar C5 Labs: Vite + React + TypeScript, los mismos design tokens (`src/styles/tokens.css`) y el mismo esptool-js local (`src/vendor/esptool-js`).
+
+## Correr
+
+```bash
+npm install
+npm run dev        # http://localhost:5173
+npm run build      # sale en dist/, se puede servir desde cualquier carpeta (base "./")
+```
+
+## Estructura
+
+```
+src/content/kit.ts            todo el texto, pines, pasos y fallas (editar aquí)
+src/features/flasher/         flasheo web del ESP32 (Web Serial + esptool-js) y manifest del firmware
+src/features/pinmap/          mapa interactivo de la Sensor Shield
+src/features/checklist/       checklist con avance guardado en el navegador
+public/img/                   fotos, renders y diagramas de conexión
+public/firmware/              binarios para el flasheo web (los genera tools/build-firmware.sh)
+tools/build-firmware.sh       compila ESP32 + RP2040 con arduino-cli y escribe manifest.json
+.github/workflows/deploy.yml  compila firmware, construye el sitio y publica en GitHub Pages
+```
+
+## Firmware
+
+Sin `public/firmware/manifest.json` la página muestra el camino con Arduino IDE. Con él, el ESP32 se carga desde el navegador (Chrome o Edge) y el RP2040 se descarga como `.uf2`.
+
+```bash
+tools/build-firmware.sh ../unit_kit_smarthome public/firmware
+```
+
+## Pendiente de validar
+
+- Alimentación del RC522 (3.3 V) y jumper SEL de la Sensor Shield.
+- Orden físico de la cadena de NeoPixel y alimentación del puente H.
+- FQBN del RP2040 para la DualMCU ONE (el script usa `rp2040:rp2040:rpipico`).
+- Que `tools/build-firmware.sh` compile tal cual: no se pudo correr en el entorno donde se escribió.
