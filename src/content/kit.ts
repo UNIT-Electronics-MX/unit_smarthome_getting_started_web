@@ -7,6 +7,7 @@ export const REPO = "https://github.com/UNIT-Electronics-MX/unit_kit_smarthome";
 export const WIKI = "https://wiki.uelectronics.com/wiki/unit-smart-home";
 export const DUALMCU_REPO = "https://github.com/UNIT-Electronics/DualMCU-ONE";
 export const SHOP = "https://uelectronics.com/producto/unit-kit-smart-home-diy-unit-electronics/";
+export const SOLDERING_KITS = "https://uelectronics.com/?s=kit+cautin+&post_type=product&dgwt_wcas=1";
 
 export const img = (name: string) => `${import.meta.env.BASE_URL}img/${name}`;
 
@@ -67,7 +68,7 @@ export const FIRMWARE = {
       "La unidad desaparece sola: el programa ya quedó cargado.",
     ],
   },
-  check: "Para comprobar: conecta la OLED al Hub I2C, el Hub a la DualMCU y alimenta. La pantalla muestra el logo de UNIT y el mensaje de inicio de sensores.",
+  check: "Para comprobar la carga, desconecta el USB, conecta la OLED al Hub I2C y el Hub al puerto Qwiic del RP2040. Al volver a alimentar, la pantalla muestra el logo de UNIT y el mensaje de inicio de sensores.",
   ide: {
     title: "Cómo cargar el código desde Arduino IDE",
     boards: "Agrega los paquetes de placas de UNIT para RP2040 y ESP32; las ligas están en el README de la DualMCU ONE.",
@@ -80,27 +81,27 @@ export const FIRMWARE = {
       "RP2040: abre software/RP2040/Smart_Home_RP_V1 y súbelo con la placa y el puerto del RP2040.",
     ],
   },
-  buttons: "RP-RST y BOOT (junto al USB C) son del RP2040. FLASH y RST (abajo del ESP32) son del ESP32.",
+  buttons: "RP-RST y BOOT están junto al USB C. FLASH y RST están debajo del módulo metálico ESP32.",
 };
 
 /* ---------- Paso 1: servo ---------- */
 export const SERVO = {
   intro: "Al arrancar, el programa del RP2040 manda el servo a 1500 µs: puerta cerrada. Si montas la puerta con el servo en otra posición, se atora y el servo se fuerza.",
   steps: [
-    "Con todo desconectado, monta la Sensor Shield sobre la DualMCU ONE.",
-    "Conecta el Hub I2C a la DualMCU con el cable Qwiic a Qwiic.",
-    "Conecta el PCA9685 al Hub con un cable Qwiic a Dupont: GND, VCC, SDA y SCL a los pines del mismo nombre.",
-    "Alimenta el PCA9685 desde la Shield: rojo de V a la bornera V+ y negro de G a la bornera GND.",
+    "Desconecta el USB y el eliminador. Conecta el puerto Qwiic del RP2040 a cualquier puerto del Hub I2C.",
+    "Alinea los pines del Sensor Shield V5 con los conectores de la DualMCU ONE y encájalo con presión pareja. Deja el cable Qwiic instalado por debajo.",
+    "Conecta el PCA9685 al Hub con un cable Qwiic a Dupont. Usa 3V3 del Hub para VCC del PCA9685 y empareja GND, SDA y SCL por nombre.",
+    "Conecta V (5 V verificados) y G del Shield a V+ y GND de la bornera del PCA9685, respectivamente.",
     "Conecta el servo al canal 0 del PCA9685: café a GND, rojo a V+ y naranja a PWM.",
     "Conecta el eliminador. El servo hace un movimiento corto y se queda quieto: esa es la puerta cerrada.",
-    "Desconecta sin girar el eje. Ahora sí móntalo en su base y coloca el brazo con la puerta cerrada.",
+    "Desenchufa el eliminador y retira el cable del servo sin girar el eje. Conserva su posición para montar el brazo con la puerta cerrada.",
   ],
-  fail: "Si el servo no se mueve, falta el programa del RP2040 o el PCA9685 no tiene V+. Regresa al paso 0.",
+  fail: "Si el servo no se mueve, comprueba la carga del RP2040, el enlace I2C y los 5 V en V+ de la bornera del PCA9685.",
 };
 
 /* ---------- Pasos 2 a 10 ---------- */
 export interface BuildStep { n: string; panel: string; parts: string; screws: string; watch?: string; image: string }
-export const ORDER_TIP = "Casi todo se fija igual: tornillo, módulo, tuerca (hace de separador), MDF, tuerca. Saca cada pieza de MDF de su marco solo cuando la uses. En esta parte solo atornillas; los cables se conectan todos juntos después.";
+export const ORDER_TIP = "Saca cada pieza de MDF de su marco cuando la uses. Para la mayoría de los módulos, el orden es tornillo, módulo, tuerca separadora, MDF y tuerca final.";
 export const BUILD: BuildStep[] = [
   { n: "2", panel: "Base A y puerta", parts: "4 patitas de goma, puerta y servo ya centrado", screws: "4× M3x8 · 2× M2x8 · 2× M3x10", watch: "No gires el eje del servo.", image: "p2.jpg" },
   { n: "3", panel: "Pared C y panel J", parts: "Acrílico inferior, ancla impresa y NeoPixel 3", screws: "4× M3x8 · 2× M2.5 · 2× M3x6", watch: "La flecha del NeoPixel apunta hacia DOUT.", image: "p3.jpg" },
@@ -192,6 +193,10 @@ export const SHIELD_ROWS: ShieldRow[] = [
   { pin: "D13", side: "d", gpio: 18 },
 ];
 
+export function moduleAtShieldRow(pin: string) {
+  return MODULES.find((module) => module.wires.some((wire) => wire.shield?.row === pin));
+}
+
 export const DELICATE = [
   { id: "motor", title: "Motor DC y puente H", image: "componentes/motor-pinout.webp", points: ["El motor se conecta al par MOTOR A del MX1508.", "Del PCA9685 al puente H van dos señales: canal 1 a IN1 y canal 2 a IN2.", "La alimentación del MX1508 viene de la Shield. Comprueba la polaridad."] },
   { id: "neo", title: "NeoPixel en cadena", image: "neopixel.png", points: ["La señal entra por DIN y sale por DOUT; la flecha marca el sentido.", "+5V a V y GND a G. Invertidos, el LED se quema en segundos.", "Si uno no enciende y los que siguen tampoco, la cadena está al revés."] },
@@ -209,6 +214,8 @@ export const CHECKLIST = [
   "La Shield entró derecha en la DualMCU, sin pines doblados.",
   "No hay pines sueltos ni tornillos tocando las placas por debajo.",
 ];
+
+export const CHECKLIST_NOTE = "Completa los ocho puntos con la casa todavía abierta. El estado se guarda en este navegador.";
 
 export const FIRST_TEST = [
   "Conecta el eliminador de 12 V.",

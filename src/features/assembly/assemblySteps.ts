@@ -4,11 +4,12 @@ import type { ModuleId } from "@/content/kit";
 export type AssemblyStep = {
   id: string;
   title: string;
-  views: readonly [string, string];
+  views: readonly [string, string, ...string[]];
   instructions: string[];
   hardware?: string;
   note?: string;
   modules?: ModuleId[];
+  connections?: string[];
   models?: CadId[];
   wiring?: "control" | "review";
 };
@@ -25,6 +26,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     ],
     hardware: "4 M3×8 para las patas, 2 M2×8 para la puerta y el soporte, 2 M3×10 para el brazo.",
     modules: ["servo"],
+    connections: ["Enchufa el servo al canal 0 del PCA9685 de la pared Q. Sujeta el cable lejos del brazo y deja holgura para mover la puerta."],
   },
   {
     id: "3",
@@ -35,8 +37,8 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
       "Coloca el NeoPixel 3 en el panel J y deja accesibles sus terminales para el cableado.",
     ],
     hardware: "4 M3×8 para la pared C, 2 M2.5 y 2 M3×6 para el panel J.",
-    note: "Al unir las plantas, conecta DOUT del LED 2 al DIN del LED 3, que va en el panel J.",
     modules: ["neo"],
+    connections: ["Enchufa el cable de tres vías al lado DIN del LED 3 y deja su otro extremo a mano. Lo unirás al DOUT del LED 2 al montar la planta alta, junto con 5 V y GND."],
   },
   {
     id: "4",
@@ -48,6 +50,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     ],
     hardware: "4 M2×8 con sus tuercas y 4 llaves de MDF.",
     modules: ["oled"],
+    connections: ["Lleva el cable Qwiic a Dupont de la OLED a cualquier puerto libre del Hub I2C. Empareja GND, SDA y SCL por nombre y conecta VCC a 3V3."],
     models: ["oled"],
   },
   {
@@ -61,6 +64,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     hardware: "9 M2.5×8 y 18 tuercas M2.5.",
     note: "Deja espacio bajo el RC522 para que la placa quede separada de la tornillería.",
     modules: ["enc", "rfid", "buzzer", "flame"],
+    connections: ["Presenta la pared D cerca de su posición en la base. Conecta cada módulo a su fila del Shield y guía los cables hacia el interior. Para el RC522, lleva la alimentación al pin 3V3 y comparte tierra con el Shield."],
     models: ["rfid"],
   },
   {
@@ -73,6 +77,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     ],
     hardware: "2 M3×8 para el PIR y 4 M2×8 para el botón.",
     modules: ["pir", "touch"],
+    connections: ["Conecta el PIR a D6 y el botón táctil a A5. Deja holgura en los cables para encajar la pared E en la base."],
   },
   {
     id: "7",
@@ -85,19 +90,35 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     ],
     hardware: "M3×8 y M3×10 para el sensor de lluvia, M2×8 para el IR, M2.5×8 para el fotoresistor y el puente H.",
     modules: ["rain", "ir", "ldr", "motor"],
+    connections: [
+      "Conecta el comparador de lluvia a D8, el receptor IR a D9 y el fotoresistor a A0 antes de asentar el panel F.",
+      "Alimenta el MX1508 desde V y G del Shield. Lleva PWM de CH1 a IN1 y PWM de CH2 a IN2. Reserva la salida MOTOR A para el ventilador de la planta alta.",
+    ],
     models: ["mx1508"],
   },
   {
     id: "8",
     title: "Pared Q",
-    views: ["DualMCU ONE y Hub I2C en la pared Q", "Posición del PCA9685 sobre la DualMCU ONE"],
+    views: [
+      "DualMCU ONE y Hub I2C fijados a la pared Q",
+      "PCA9685 atornillado en la parte alta de la pared Q",
+      "Cable Qwiic del RP2040 al Hub I2C, con el conector aún accesible",
+      "Sensor Shield V5 encajado sobre la DualMCU ONE, con el Qwiic ya conectado",
+      "Pared Q armada con la lógica del PCA9685 conectada al Hub y la bornera V+ al Shield",
+    ],
     instructions: [
-      "Atornilla la DualMCU ONE sobre sus separadores de latón. Fija también el Hub I2C y el PCA9685.",
-      "Conecta el cable Qwiic entre la DualMCU ONE y el Hub I2C. Después coloca la Sensor Shield encima.",
+      "Con todo desenchufado, retira el Shield y el Qwiic de la prueba del servo. Atornilla la DualMCU ONE sobre los separadores de latón y fija el Hub I2C a su lado.",
+      "Fija el PCA9685 en la parte alta de la pared Q, con su bornera accesible.",
+      "Conecta el cable Qwiic al puerto I2C del RP2040 y a cualquier puerto del Hub I2C.",
+      "Alinea las hileras de pines del Sensor Shield V5 con los conectores de la DualMCU ONE. Presiona parejo hasta que quede asentado.",
     ],
     hardware: "M3×6 para la DualMCU ONE, 2 M3×10 para el Hub, 4 M2.5×8 para el PCA9685.",
     modules: ["pca"],
-    models: ["dualmcu", "hub"],
+    connections: [
+      "Conecta la lógica del PCA9685 al Hub I2C con un Qwiic a Dupont. 3V3 del Hub va a VCC y las señales GND, SDA y SCL coinciden por nombre.",
+      "Conecta V y G del Shield a V+ y GND de la bornera del PCA9685. Verifica que V suministre 5 V para el servo.",
+    ],
+    models: ["dualmcu", "hub", "pca9685"],
     wiring: "control",
   },
   {
@@ -109,6 +130,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
       "Encaja la base A a presión con las ranuras alineadas. Deja el panel F accesible para llevar los cables hacia la pared Q.",
     ],
     wiring: "review",
+    connections: ["Guía los cables que ya conectaste por dentro de la planta baja, con holgura junto a cada conector. Deja accesibles el Hub, la fila A4 y la salida MOTOR A para la planta alta. Puedes levantar el panel F para pasar los cables."],
   },
   {
     id: "10",
@@ -120,8 +142,12 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
       "Fija el soporte, el motor y la hélice en la cara marcada N. Guía los cables lejos del borde del MDF.",
     ],
     hardware: "2 M3×8 para el acrílico, 1 M2.5×8 para el AHT10, 4 M2.5 para los NeoPixel y 2 M3×8 para el soporte del motor.",
-    note: "El panel P lleva los LED 1 y 2. La señal entra desde A4 al LED 1 y continúa hacia el panel J.",
     modules: ["aht", "neo", "motor"],
+    connections: [
+      "Con la planta alta apoyada junto a la base, conecta el AHT10 a un puerto libre del Hub I2C.",
+      "Conecta A4 del Shield al DIN del LED 1. Une DOUT del LED 1 con DIN del LED 2, y DOUT del LED 2 con el cable que dejaste en el LED 3 del panel J. Conserva 5 V y GND a lo largo de la cadena.",
+      "Conecta los dos cables del ventilador a la salida MOTOR A del puente H en el panel F.",
+    ],
   },
   {
     id: "11",
@@ -131,7 +157,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
       "Coloca la planta alta sobre la baja y une los pisos con las cuatro llaves de MDF restantes.",
       "Encaja el panel trasero B con sus llaves. Puedes retirarlo para acceder a la electrónica.",
     ],
-    note: "Termina el cableado entre las dos plantas antes de unirlas.",
+    note: "Acomoda el cableado entre las dos plantas antes de unirlas. Deja los cables fuera de las ranuras y de las llaves de MDF.",
     wiring: "review",
   },
 ];

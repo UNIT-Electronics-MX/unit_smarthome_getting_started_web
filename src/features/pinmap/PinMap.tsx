@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { MODULES, SHIELD_ROWS, SHIELD_TERMINALS, type ShieldRow } from "@/content/kit";
+import { moduleAtShieldRow, SHIELD_ROWS, SHIELD_TERMINALS, type ShieldRow } from "@/content/kit";
 import buttons from "@/ui/ManualButton.module.css";
 import { PinoutDetail } from "./PinoutDetail";
 import { ShieldBoard } from "./ShieldBoard";
@@ -8,20 +8,16 @@ import s from "./PinMap.module.css";
 const SIDES = [{ id: "a", name: "Analógico" }, { id: "d", name: "Digital" }] as const;
 const TERMINALS = { S: "S · Señal", V: "V · VCC", G: "G · GND" };
 
-function moduleAt(pin: string) {
-  return MODULES.find((module) => module.wires.some((wire) => wire.shield?.row === pin));
-}
-
 function rowLabel(row: ShieldRow) {
-  return `${row.pin} · ${row.reserved ?? moduleAt(row.pin)?.name ?? "Libre"}`;
+  return `${row.pin} · ${row.reserved ?? moduleAtShieldRow(row.pin)?.name ?? "Libre"}`;
 }
 
 export function PinMap({ showComponentLink = true }: { showComponentLink?: boolean }) {
   const [pin, setPin] = useState("A4");
   const detail = useRef<HTMLElement>(null);
   const row = SHIELD_ROWS.find((entry) => entry.pin === pin);
-  const module = moduleAt(pin);
-  const usedRows = SHIELD_ROWS.filter(({ pin }) => moduleAt(pin)).map(({ pin }) => pin);
+  const module = moduleAtShieldRow(pin);
+  const usedRows = SHIELD_ROWS.filter(({ pin }) => moduleAtShieldRow(pin)).map(({ pin }) => pin);
 
   function pickFromBoard(pin: string) {
     setPin(pin);

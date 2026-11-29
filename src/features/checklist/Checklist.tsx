@@ -10,7 +10,7 @@ function load(): boolean[] {
   } catch { return CHECKLIST.map(() => false); }
 }
 
-export function Checklist() {
+export function Checklist({ readyText = "Todo revisado. Ya puedes conectar el eliminador." }: { readyText?: string }) {
   const [done, setDone] = useState<boolean[]>(load);
   const toggle = (i: number) => {
     const next = done.map((d, j) => (j === i ? !d : d));
@@ -32,7 +32,7 @@ export function Checklist() {
         ))}
       </ul>
       <p className={ready ? s.ready : s.pending} aria-live="polite">
-        {ready ? "Todo revisado. Ya puedes conectar el eliminador." : `${count} de ${CHECKLIST.length} revisados. No enchufes hasta completar la lista.`}
+        {ready ? readyText : `${count} de ${CHECKLIST.length} revisados. No enchufes hasta completar la lista.`}
       </p>
     </div>
   );

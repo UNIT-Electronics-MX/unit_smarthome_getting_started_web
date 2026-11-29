@@ -7,9 +7,6 @@ import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
 import s from "./CadBrowser.module.css";
 
-const START_ORBIT = "35deg 48deg auto";
-const TOP_ORBIT = "0deg 1deg auto";
-
 interface ViewerElement extends HTMLElement {
   cameraOrbit: string;
   cameraTarget: string;
@@ -18,6 +15,9 @@ interface ViewerElement extends HTMLElement {
 }
 
 function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: boolean }) {
+  const front = id === "pca9685" ? 180 : 0;
+  const startOrbit = `${front + 35}deg 48deg auto`;
+  const topOrbit = `${front}deg 1deg auto`;
   const [engine, setEngine] = useState<"loading" | "ready" | "error">("loading");
   const [model, setModel] = useState<"loading" | "ready" | "error">("loading");
   const ref = useRef<ViewerElement>(null);
@@ -62,8 +62,8 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
       <div className={s.modelHeader}>
         {showTitle && <h2>{label}</h2>}
         <div className={s.controls} aria-label="Vistas del modelo">
-          <button type="button" className={buttons.button} onClick={() => setView(START_ORBIT)} disabled={!ready}>Vista inicial</button>
-          <button type="button" className={buttons.button} onClick={() => setView(TOP_ORBIT)} disabled={!ready}>Vista superior</button>
+          <button type="button" className={buttons.button} onClick={() => setView(startOrbit)} disabled={!ready}>Vista inicial</button>
+          <button type="button" className={buttons.button} onClick={() => setView(topOrbit)} disabled={!ready}>Vista superior</button>
         </div>
       </div>
       <div className={s.stage}>
@@ -72,7 +72,7 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
           className: s.viewer,
           alt: `Modelo en 3D de ${label}`,
           "camera-controls": "",
-          "camera-orbit": START_ORBIT,
+          "camera-orbit": startOrbit,
           "touch-action": "pan-y",
           "interaction-prompt": "none",
           "shadow-intensity": ".25",
@@ -99,7 +99,7 @@ function CadModelPanel({ model, inDialog = false }: { model: CadModel; inDialog?
       <Model key={model.id} id={model.id} label={model.label} showTitle={!inDialog} />
       <div className={s.links}>
         <a className={`${buttons.button} ${buttons.primary}`} href={cadUrl(`${model.id}-step.zip`)} download>Descargar STEP (.zip)</a>
-        <a className={buttons.button} href={model.source} target={inDialog ? "_blank" : undefined} rel={inDialog ? "noreferrer" : undefined}>Fuente del modelo</a>
+        <a className={buttons.button} href={model.source} target={inDialog ? "_blank" : undefined} rel={inDialog ? "noreferrer" : undefined}>{model.sourceLabel ?? "Fuente del modelo"}</a>
         {!inDialog && <a className={buttons.button} href={model.back}>{model.back === "#pines" ? "Mapa de pines" : "Volver a la ficha"}</a>}
       </div>
     </div>

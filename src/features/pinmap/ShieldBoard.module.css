@@ -1,4 +1,7 @@
 .figure { margin: 0; display: grid; gap: 6px; min-inline-size: 0; }
+.fit { min-block-size: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
+.fit .svg { min-inline-size: 0; max-inline-size: none; block-size: 100%; }
+.scale { justify-self: end; }
 .scroller { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 8px; }
 .svg { display: block; inline-size: 100%; min-inline-size: 480px; max-inline-size: 700px; block-size: auto; margin-inline: auto; font-family: var(--font-body); }
 .caption { color: var(--muted); font-size: .8125rem; text-align: center; }
@@ -50,7 +53,8 @@
 .hot { stroke: #fff; stroke-width: 3; }
 .cross { stroke: #ff5a52; stroke-width: 3.5; stroke-linecap: round; }
 .pickable { cursor: pointer; }
-.pickable:hover .rowBg { stroke: var(--pad); stroke-width: 2; }
+.pickable:focus-visible { outline: none; }
+.pickable:hover .rowBg, .pickable:focus-visible .rowBg { stroke: var(--pad); stroke-width: 3; }
 
 /* Etiquetas */
 .leader { fill: none; stroke-width: 3; stroke-linecap: round; }

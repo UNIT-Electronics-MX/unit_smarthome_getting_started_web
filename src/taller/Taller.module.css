@@ -1,0 +1,151 @@
+/* Pantalla completa en escritorio: barra, taller + lección, y la línea de pasos abajo. */
+.app {
+  min-block-size: 100dvh;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 12px;
+  padding: 12px clamp(10px, 1.6vw, 20px) 14px;
+}
+@media (min-width: 980px) {
+  .app { block-size: 100dvh; }
+}
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  border-radius: 18px;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 6px 22px rgb(19 32 58 / .06);
+  min-inline-size: 0;
+}
+
+/* ---------- Barra superior ---------- */
+.topbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-inline: 4px; }
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.brand img { border-radius: 10px; }
+.brandName { font: 700 1.5rem/1 "Oswald", sans-serif; letter-spacing: .04em; color: var(--navy); }
+.brandName b { color: var(--yellow-lo); font-weight: 700; }
+.brandSub { font-size: .8rem; color: var(--muted); padding-inline-start: 12px; border-inline-start: 1px solid var(--warm-line); }
+@media (max-width: 640px) { .brandSub { display: none; } }
+.nav { display: flex; gap: 4px; background: var(--tile); border: 1px solid var(--tile-border); border-radius: 12px; padding: 4px; flex-wrap: wrap; }
+.nav a { padding: 6px 12px; border-radius: 8px; color: var(--ink-soft); text-decoration: none; font: 600 .875rem/1.2 "Roboto Condensed", sans-serif; }
+.nav a:hover { background: #fff; }
+.nav a[aria-current="page"] { background: var(--navy); color: #fff; }
+
+/* ---------- Taller + lección ---------- */
+.layout { display: grid; gap: 12px; min-block-size: 0; }
+@media (min-width: 980px) {
+  .layout { grid-template-columns: minmax(0, 1fr) clamp(360px, 32vw, 460px); }
+}
+
+.bench { display: grid; grid-template-rows: auto minmax(0, 1fr); min-block-size: 420px; overflow: hidden;
+  background:
+    radial-gradient(circle at 1px 1px, rgb(30 58 92 / .09) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--card);
+}
+@media (max-width: 979px) { .bench { min-block-size: min(72vh, 560px); } }
+
+.benchHead { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px 0; }
+.badgeIcon { display: grid; flex: none; place-items: center; inline-size: 40px; block-size: 40px; border-radius: 12px; background: var(--navy); }
+.badgeIcon svg { inline-size: 22px; fill: none; stroke: var(--yellow); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.cardTitle { margin: 0; font: 700 1.05rem/1 "Oswald", sans-serif; letter-spacing: .12em; color: var(--navy); }
+.benchSub { font-size: .85rem; color: var(--muted); }
+.tool { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--tile-border); background: var(--tile); color: var(--ink-soft); font: 600 .875rem/1 var(--font-body); cursor: pointer; }
+.tool:hover { background: #fff; }
+.tool[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow-lo); color: var(--yellow-ink); }
+
+.stage { position: relative; min-block-size: 0; display: grid; place-items: center; padding: 10px 18px; overflow: hidden; }
+/* Los SVG llenan el escenario y se ajustan con su viewBox. */
+.stage > svg { position: absolute; inset: 8px 16px; inline-size: calc(100% - 32px); block-size: calc(100% - 16px); }
+.stage > figure { inline-size: 100%; }
+.stageScroll { overflow-y: auto; place-items: start stretch; }
+@media (max-width: 640px) {
+  .bench[data-stage="board"], .bench[data-stage="shield"], .bench[data-reference] { min-block-size: 0; }
+  .bench[data-stage="board"] .stage > svg { position: static; inline-size: 100%; block-size: auto; }
+}
+
+.preview {
+  align-self: start; display: grid; grid-template-areas: "heading" "model" "hint" "expand"; gap: 7px;
+  padding: 9px; border: 1px solid var(--tile-border); border-radius: 14px; background: var(--surface);
+}
+.previewHead { grid-area: heading; display: flex; align-items: center; justify-content: space-between; gap: 6px; min-inline-size: 0; }
+.preview h3 { margin: 0; font: 700 .875rem/1.15 var(--font-body); color: var(--navy); }
+.previewModel {
+  grid-area: model; block-size: clamp(110px, 12vw, 145px); overflow: hidden; border-radius: 8px;
+  background: radial-gradient(circle at 1px 1px, rgb(30 58 92 / .10) 1px, transparent 0) 0 0 / 14px 14px, var(--tile);
+}
+.previewHint { grid-area: hint; margin: 0; color: var(--muted); font-size: .825rem; line-height: 1.25; }
+.previewExpand { grid-area: expand; justify-self: start; min-block-size: 32px; }
+.expandedModel {
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-block-size: 0; min-inline-size: 0;
+  border: 1px solid var(--tile-border); border-radius: 14px; background: var(--surface); overflow: hidden;
+}
+.modelToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-block-end: 1px solid var(--tile-border); }
+.modelToolbar > .tool { min-block-size: 34px; }
+.modelCanvas { display: grid; min-block-size: 0; background: var(--tile); }
+.modelHint { margin: 0; padding: 7px 10px; color: var(--muted); font-size: .875rem; }
+[data-stage="shield"] .stage { place-items: stretch; }
+@media (max-width: 640px) {
+  .preview {
+    grid-template: "model heading" auto "model hint" auto "model expand" auto / minmax(100px, 40%) minmax(0, 1fr);
+    align-items: center; column-gap: 12px;
+  }
+  .previewModel { block-size: 86px; }
+  .modelCanvas { block-size: clamp(235px, 70vw, 395px); }
+}
+
+/* ---------- Lección ---------- */
+.lesson { display: grid; grid-template-rows: auto 1fr auto; min-block-size: 0; overflow: hidden; }
+.lessonHead { display: flex; gap: 14px; align-items: center; padding: 16px 18px 12px; border-block-end: 1px solid var(--line); }
+.badgeStep { flex: none; display: grid; place-items: center; inline-size: 46px; block-size: 46px; border-radius: 14px; background: var(--yellow); color: var(--yellow-ink); font: 700 1.25rem/1 "Oswald", sans-serif; }
+.kicker { display: block; font: 600 .72rem/1.3 "Roboto Condensed", sans-serif; letter-spacing: .14em; color: var(--green); }
+.lessonTitle { margin: 2px 0 0; font: 600 1.55rem/1.1 "Oswald", sans-serif; color: var(--ink); }
+.lessonBody { overflow-y: auto; padding: 14px 18px 18px; min-block-size: 0; overscroll-behavior: contain; }
+.lessonFoot { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-block-start: 1px solid var(--line); }
+.keys { margin-inline: auto; font-size: .75rem; color: var(--faint); display: flex; gap: 4px; align-items: center; }
+.keys kbd, .back kbd { font: 600 .7rem/1 "Roboto Condensed", sans-serif; padding: 3px 6px; border: 1px solid var(--warm-line); border-block-end-width: 2px; border-radius: 5px; background: #fff; }
+@media (max-width: 979px) { .keys { visibility: hidden; } }
+.btnPrimary, .btnGhost { padding: 10px 18px; border-radius: 12px; font: 600 .95rem/1 "Oswald", sans-serif; letter-spacing: .04em; cursor: pointer; border: 1px solid transparent; }
+.btnPrimary { background: var(--navy); color: #fff; }
+.btnPrimary:hover:not(:disabled) { background: var(--navy-hi); }
+.btnGhost { background: var(--tile); border-color: var(--tile-border); color: var(--ink-soft); }
+.btnGhost:hover:not(:disabled) { background: #fff; }
+.btnPrimary:disabled, .btnGhost:disabled { opacity: .4; cursor: default; }
+
+/* ---------- Línea de pasos ---------- */
+.timeline { padding: 10px 12px; }
+.strip { position: relative; list-style: none; margin: 0; padding: 18px 2px 2px; display: flex; gap: 6px; overflow-x: auto; scrollbar-width: thin; }
+.strip li { position: relative; flex: 1 0 104px; display: flex; }
+.phaseLabel { position: absolute; inset-block-start: -18px; inset-inline-start: 2px; font: 600 .68rem/1 "Roboto Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--phase); }
+.phasePrep { --phase: #b07b00; --phase-soft: #fff3cf; }
+.phaseBuild { --phase: var(--navy); --phase-soft: #e4ecf6; }
+.phaseWire { --phase: var(--green); --phase-soft: #ddf3ea; }
+.stepTile {
+  inline-size: 100%; display: grid; gap: 4px; align-content: start;
+  padding: 8px 10px; border-radius: 12px; text-decoration: none;
+  background: var(--tile); border: 1px solid var(--tile-border); color: var(--ink-soft);
+  border-block-start: 3px solid var(--phase);
+  transition: background .15s, transform .15s;
+}
+.stepTile:hover { background: #fff; transform: translateY(-1px); }
+.stepTile[data-done] { background: var(--phase-soft); }
+.stepTile[aria-current="step"] { background: var(--yellow); border-color: var(--yellow-lo); color: var(--yellow-ink); box-shadow: 0 4px 12px rgb(246 192 71 / .45); }
+.stepNum { font: 700 .95rem/1 "Oswald", sans-serif; color: var(--phase); }
+.stepTile[aria-current="step"] .stepNum { color: var(--yellow-ink); }
+.stepName { font: 500 .78rem/1.2 "Roboto Condensed", sans-serif; }
+
+/* ---------- Páginas extra ---------- */
+.extra { padding: 20px clamp(16px, 3vw, 36px) 32px; overflow-y: auto; }
+.back { display: inline-block; margin-block-end: 10px; color: var(--navy); font-weight: 600; text-decoration: none; }
+.extraLead { color: var(--muted); max-inline-size: 70ch; }
+.extraH { font: 600 1.2rem/1.2 "Oswald", sans-serif; margin-block: 28px 12px; }
+.links { display: flex; flex-wrap: wrap; gap: 14px; }
+.links a { color: var(--navy); font-weight: 600; }
+.tableWrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: #fff; }
+.table { border-collapse: collapse; inline-size: 100%; font-size: .9rem; }
+.table th, .table td { padding: 10px 12px; text-align: start; vertical-align: top; border-block-end: 1px solid var(--line); }
+.table th { background: var(--tile); font: 600 .8rem/1.2 "Roboto Condensed", sans-serif; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.care { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.careCard { display: grid; grid-template-columns: 120px 1fr; gap: 12px; padding: 12px; background: var(--tile); border: 1px solid var(--tile-border); border-radius: 14px; }
+.careCard img { inline-size: 100%; border-radius: 8px; background: #fff; }
+.careCard h3 { margin: 0 0 4px; font: 600 1rem/1.2 "Oswald", sans-serif; }
+.careCard ul { margin: 0; padding-inline-start: 18px; font-size: .88rem; }

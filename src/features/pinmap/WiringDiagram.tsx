@@ -1,4 +1,5 @@
 import { useSyncExternalStore, useState } from "react";
+import { PCA9685_TOP } from "@/content/cad";
 import { SHIELD_ROWS, SHIELD_TERMINALS, type ModuleInfo, type ShieldTerminal, type Wire } from "@/content/kit";
 import { PARTS, partForTarget, targetTitle } from "./partArt";
 import { partImage, type PartKey } from "@/content/partImages";
@@ -305,7 +306,7 @@ function Board({ part, x, y, w, h, art }: { part: PartKey; x: number; y: number;
       {art > 0 && <>
         <rect className={s.artFrame} data-kind={picture?.kind} x={x + 6} y={y + 6} width={w - 12} height={art - 6} rx={6} />
         {picture
-          ? <image href={picture.src} x={x + 15} y={y + 9} width={w - 30} height={art - 12} preserveAspectRatio="xMidYMid meet" />
+          ? <image href={part === "pca" ? PCA9685_TOP : picture.src} x={x + 15} y={y + 9} width={w - 30} height={art - 12} preserveAspectRatio="xMidYMid meet" />
           : draw && <g transform={`translate(${cx} ${y + 4}) scale(${k}) translate(${-cx} ${-(y + 4)})`}>{draw(cx, y + 4)}</g>}
       </>}
       <rect x={x + 6} y={y + (art || 5)} width={3} height={art ? 17 : 19} rx={1.5} fill={pcb} />

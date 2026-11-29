@@ -1,5 +1,6 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { SHIELD_ROWS, type ModuleInfo, type ShieldTerminal } from "@/content/kit";
+import { DiagramScaleControls, DiagramViewport, type DiagramScale } from "@/ui/DiagramViewport";
 import { wireColors } from "./WiringDiagram";
 import s from "./ShieldBoard.module.css";
 
@@ -54,6 +55,7 @@ interface Props {
   usedRows?: string[];
   /** Hace clicables las filas; recibe la fila (p. ej. "D10"). */
   onPickRow?: (row: string) => void;
+  fit?: boolean;
 }
 
 function Header({ x, y, n, horizontal = false }: { x: number; y: number; n: number; horizontal?: boolean }) {
@@ -78,7 +80,8 @@ function Male({ x, y, kind }: { x: number; y: number; kind: "G" | "V" | "S" | "Y
   );
 }
 
-export function ShieldBoard({ module, usedRows = [], onPickRow }: Props) {
+export function ShieldBoard({ module, usedRows = [], onPickRow, fit = false }: Props) {
+  const [scale, setScale] = useState<DiagramScale>(100);
   const wires = module?.wires ?? [];
   const colors = wireColors(wires);
   const shieldWires = wires.flatMap((wire, i) => (wire.shield ? [{ ...wire.shield, from: wire.from, gpio: wire.gpio, color: colors[i]!.color }] : []));
@@ -99,7 +102,9 @@ export function ShieldBoard({ module, usedRows = [], onPickRow }: Props) {
   const vbLeft = leftLen ? -(leftLen + 24) : 20;
   const vbRight = rightLen ? 790 + rightLen + 10 : 780;
   const vbTop = route ? -46 : -4;
-  const vbBottom = DUAL.y + DUAL.h + 8;
+  const vbBottom = 908; // Los conectores USB C y de 12 V llegan hasta y=900.
+  const width = vbRight - vbLeft;
+  const height = vbBottom - vbTop;
 
   // En pantallas angostas la placa se desliza: centra la vista en los pines del módulo.
   const scroller = useRef<HTMLDivElement>(null);
@@ -119,9 +124,17 @@ export function ShieldBoard({ module, usedRows = [], onPickRow }: Props) {
     const info = SHIELD_ROWS.find((r) => r.pin === pin);
     const mine = moduleRows.has(pin);
     const used = usedRows.includes(pin);
-    const pickable = onPickRow && used;
+    const pick = used ? onPickRow : undefined;
     return (
-      <g key={pin} className={pickable ? s.pickable : undefined} onClick={pickable ? () => onPickRow(pin) : undefined}>
+      <g key={pin} className={pick ? s.pickable : undefined}
+        role={pick ? "button" : undefined} tabIndex={pick ? 0 : undefined} aria-label={pick ? `Revisar fila ${pin}` : undefined}
+        onClick={pick ? () => pick(pin) : undefined}
+        onKeyDown={pick ? (event) => {
+          if (event.key === "Enter" || event.key === " ") {
+            event.preventDefault();
+            pick(pin);
+          }
+        } : undefined}>
         <rect className={`${s.rowBg} ${mine ? s.mine : used ? s.used : ""} ${info?.reserved ? s.reserved : ""}`}
           x={cols.G - 19} y={y - 16} width={labelX - cols.G + 74} height={32} rx={6} />
         {TERMINALS.map((t) => {
@@ -137,10 +150,8 @@ export function ShieldBoard({ module, usedRows = [], onPickRow }: Props) {
     );
   };
 
-  return (
-    <figure className={s.figure}>
-      <div ref={scroller} className={s.scroller} tabIndex={0} aria-label="Desliza para ver toda la placa">
-        <svg className={s.svg} viewBox={`${vbLeft} ${vbTop} ${vbRight - vbLeft} ${vbBottom - vbTop}`} role="img" aria-label={label}>
+  const drawing = (
+        <svg className={s.svg} viewBox={`${vbLeft} ${vbTop} ${width} ${height}`} role={onPickRow ? "group" : "img"} aria-label={label}>
           {/* DualMCU ONE debajo: asoma por abajo con USB C, jack y botones; el Qwiic sale por arriba */}
           <rect className={s.dual} x={DUAL.x} y={DUAL.y} width={DUAL.w} height={DUAL.h} rx={14} />
           <rect className={s.usb} x={158} y={856} width={110} height={44} rx={14} />
@@ -244,9 +255,20 @@ export function ShieldBoard({ module, usedRows = [], onPickRow }: Props) {
             </g>
           )}
         </svg>
-      </div>
+  );
+
+  return (
+    <figure className={`${s.figure} ${fit ? s.fit : ""}`}>
+      {fit ? (
+        <>
+          <div className={s.scale}><DiagramScaleControls scale={scale} onScale={setScale} /></div>
+          <DiagramViewport scale={scale} aspect={width / height} label="Explorar el mapa del Shield a esta escala">{drawing}</DiagramViewport>
+        </>
+      ) : (
+        <div ref={scroller} className={s.scroller} tabIndex={0} aria-label="Desliza para ver toda la placa">{drawing}</div>
+      )}
       <figcaption className={s.caption}>
-        <span className={s.swipe}>Desliza para ver toda la placa. </span>
+        {!fit && <span className={s.swipe}>Desliza para ver toda la placa. </span>}
         La Shield encaja sobre la DualMCU ONE: USB C y jack quedan abajo. Junto a cada pin va el GPIO del RP2040.
         {route && " El Qwiic de la DualMCU queda bajo la Shield: conéctalo antes de montarla."}
       </figcaption>

@@ -1,0 +1,31 @@
+.viewport {
+  container-type: size;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: auto;
+  overscroll-behavior: contain;
+  --drawing-width: calc(min(100cqi, 100cqb * var(--diagram-aspect)) * var(--diagram-scale));
+  --drawing-height: calc(var(--drawing-width) / var(--diagram-aspect));
+}
+.center {
+  display: grid;
+  place-items: center;
+  inline-size: max(100%, var(--drawing-width));
+  block-size: max(100%, var(--drawing-height));
+}
+.drawing { inline-size: var(--drawing-width); block-size: var(--drawing-height); }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; }
+.controls button {
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  padding: 4px 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--copper-strong);
+  font: 700 .875rem/1 var(--font-body);
+  cursor: pointer;
+}
+.controls button:disabled { opacity: .45; cursor: default; }
+.controls button:hover:not(:disabled) { background: var(--copper-soft); }
+.controls output { min-inline-size: 3.25rem; text-align: center; color: var(--copper-strong); font-variant-numeric: tabular-nums; }

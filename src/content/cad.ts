@@ -5,15 +5,16 @@ export const CAD_MODELS = [
   { id: "dualmcu", label: "DualMCU ONE", source: "https://uelectronics.com/producto/unit-dualmcu-one-esp32-rp2040/", back: "#pines" },
   { id: "mx1508", label: "Puente H MX1508", source: "https://uelectronics.com/producto/doble-puente-h/", back: "#componentes/motor" },
   { id: "hub", label: "Hub I2C QW/ST · 5 puertos", source: "https://grabcad.com/library/unit-modulo-hub-i2c-1", back: "#pines" },
+  { id: "pca9685", label: "Controlador PWM PCA9685", source: "https://uelectronics.com/producto/pca9685-16-canales-pwm-i2c-12-bit/", sourceLabel: "Ficha del módulo", back: "#componentes/pca" },
   { id: "rfid", label: "Lector RFID RC522", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
   { id: "tarjeta", label: "Tarjeta RFID", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
   { id: "llavero", label: "Llavero RFID", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
 ] as const;
 
-export type CadModel = (typeof CAD_MODELS)[number];
+export type CadModel = (typeof CAD_MODELS)[number] & { sourceLabel?: string };
 export type CadId = CadModel["id"];
 export const COMPONENT_CAD: Partial<Record<ModuleId, CadId>> = {
-  oled: "oled", motor: "mx1508", rfid: "rfid",
+  oled: "oled", motor: "mx1508", rfid: "rfid", pca: "pca9685",
 };
 
 export const SHIELD_REFERENCE = "https://uelectronics.com/producto/sensor-shield-v5-0-para-arduino-uno-r3/";
@@ -22,3 +23,4 @@ export const SHIELD_COMMUNITY_MODEL = "https://grabcad.com/library/sensor-shield
 
 export const cadUrl = (file: string) => `${import.meta.env.BASE_URL}modelos/${file}`;
 export const cadPreview = (id: CadId) => cadUrl(`${id}.webp`);
+export const PCA9685_TOP = cadUrl("pca9685-top.webp");

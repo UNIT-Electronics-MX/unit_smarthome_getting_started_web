@@ -12,6 +12,7 @@ const cad = {
   oled: "display-oled-ssd1306-de-0-96-1.snapshot.6/OLED-128x64-0.96.step",
   mx1508: "doble-puente-h-mx1508-1.snapshot.4/Doble Puente H Mx1508 v12.step",
   hub: "unit-modulo-hub-i2c-1.snapshot.2/UNIT Módulo Hub I2C.step",
+  pca9685: "pca9685-servo-controller-board-1.snapshot.8/PCA9685_Servo_Controller_Board.step",
   rfid: "modulo-sensor-rfid-rc522-rf-ic-1.snapshot.4/PCB - Modulo .step",
   tarjeta: "modulo-sensor-rfid-rc522-rf-ic-1.snapshot.4/Tarjeta RFID.step",
   llavero: "modulo-sensor-rfid-rc522-rf-ic-1.snapshot.4/Llavero Tag RFID.step",
@@ -28,7 +29,7 @@ const io = new NodeIO();
 const output = resolve(project, "public/modelos");
 await mkdir(output, { recursive: true });
 
-function meshGroups(meshes) {
+function meshGroups(meshes, zUp) {
   const groups = new Map();
   for (const mesh of meshes) {
     const { position, normal } = mesh.attributes;
@@ -54,12 +55,15 @@ function meshGroups(meshes) {
         if (!remap.has(vertex)) {
           remap.set(vertex, group.positions.length / 3);
           const axis = vertex * 3;
-          // STEP usa milímetros y Z arriba. glTF usa metros y Y arriba.
-          group.positions.push(position.array[axis] / 1000, position.array[axis + 2] / 1000, -position.array[axis + 1] / 1000);
+          // glTF usa metros y Y arriba. El STEP del PCA9685 ya está orientado en Y.
+          const yAxis = zUp ? axis + 2 : axis + 1;
+          const zAxis = zUp ? axis + 1 : axis + 2;
+          const zSign = zUp ? -1 : 1;
+          group.positions.push(position.array[axis] / 1000, position.array[yAxis] / 1000, zSign * position.array[zAxis] / 1000);
           if (normal) {
             const x = normal.array[axis];
-            const y = normal.array[axis + 2];
-            const z = -normal.array[axis + 1];
+            const y = normal.array[yAxis];
+            const z = zSign * normal.array[zAxis];
             const length = Math.hypot(x, y, z);
             if (length > 0) group.normals.push(x / length, y / length, z / length);
             else group.hasNormals = false;
@@ -74,13 +78,13 @@ function meshGroups(meshes) {
   return groups;
 }
 
-function toGltf(id, meshes) {
+function toGltf(id, meshes, zUp) {
   const document = new Document();
   const buffer = document.createBuffer();
   const model = document.createMesh(id);
   document.createScene().addChild(document.createNode(id).setMesh(model));
 
-  for (const group of meshGroups(meshes).values()) {
+  for (const group of meshGroups(meshes, zUp).values()) {
     const positions = document.createAccessor().setType("VEC3").setArray(Float32Array.from(group.positions)).setBuffer(buffer);
     const IndexArray = group.positions.length / 3 < 65536 ? Uint16Array : Uint32Array;
     const indices = document.createAccessor().setType("SCALAR").setArray(IndexArray.from(group.indices)).setBuffer(buffer);
@@ -101,6 +105,7 @@ function toGltf(id, meshes) {
 }
 
 async function convert(id, source, destination) {
+  const zUp = id !== "pca9685";
   const draw = process.env.UNIT_OCCT_DRAW;
   if (draw) {
     const commands = [
@@ -108,7 +113,7 @@ async function convert(id, source, destination) {
       "ReadStep pcb $env(UNIT_STEP_INPUT)",
       "XGetOneShape shape pcb",
       "incmesh shape 0.12 -angular 32 -parallel 1",
-      "WriteGltf pcb $env(UNIT_GLB_OUTPUT) -systemCoordSys Zup -mergeFaces 1",
+      `WriteGltf pcb $env(UNIT_GLB_OUTPUT) -systemCoordSys ${zUp ? "Zup" : "Yup"} -mergeFaces 1`,
     ];
     execFileSync(draw, ["-b", "-c", commands.join("\n")], {
       env: { ...process.env, UNIT_STEP_INPUT: source, UNIT_GLB_OUTPUT: destination },
@@ -125,7 +130,7 @@ async function convert(id, source, destination) {
     angularDeflection: 0.55,
   });
   if (!result.success || !result.meshes.length) throw new Error(`No se pudo leer ${source}`);
-  await io.write(destination, toGltf(id, result.meshes));
+  await io.write(destination, toGltf(id, result.meshes, zUp));
 }
 
 const temp = await mkdtemp(join(tmpdir(), "unit-cad-"));
@@ -135,8 +140,8 @@ try {
     console.log(`Convirtiendo ${id}…`);
     const glb = join(temp, `${id}.glb`);
     const zip = join(temp, `${id}-step.zip`);
-    const needsOptimization = id === "dualmcu";
-    const geometry = needsOptimization ? join(temp, "dualmcu-unpacked.glb") : glb;
+    const needsOptimization = id === "dualmcu" || id === "pca9685";
+    const geometry = needsOptimization ? join(temp, `${id}-unpacked.glb`) : glb;
     await convert(id, source, geometry);
     if (needsOptimization) {
       const packer = resolve(project, "node_modules/gltfpack/cli.js");

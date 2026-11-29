@@ -1,0 +1,57 @@
+.stage {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  gap: 10px;
+  min-block-size: 0;
+  min-inline-size: 0;
+}
+.picker { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; color: var(--navy); font-weight: 700; }
+.picker select {
+  inline-size: min(100%, 300px);
+  min-block-size: 36px;
+  padding: 6px 10px;
+  border: 1px solid var(--warm-line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+.panes {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(230px, 35%, 335px);
+  gap: 12px;
+  min-block-size: 0;
+}
+.map { display: grid; min-block-size: 0; min-inline-size: 0; }
+.module {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr) auto;
+  min-inline-size: 0;
+  min-block-size: 0;
+  overflow: hidden;
+  border: 1px solid var(--warm-line);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.moduleHead {
+  display: grid;
+  grid-template-columns: minmax(0, 80px) minmax(0, 1fr);
+  align-items: center;
+  gap: 9px;
+  padding: 10px;
+  border-block-end: 1px solid var(--line);
+}
+.pictures { display: flex; justify-content: center; min-inline-size: 0; border-radius: 8px; background: #fff; }
+.pictures img { min-inline-size: 0; inline-size: 100%; block-size: 68px; object-fit: contain; }
+.moduleHead h3 { margin: 0 0 4px; color: var(--navy); font: 600 1.05rem/1.15 "Oswald", sans-serif; }
+.moduleHead p { margin: 0; color: var(--green); font-size: .9rem; line-height: 1.2; font-weight: 700; }
+.pins { min-block-size: 0; overflow: auto; padding: 10px; }
+.warning, .note { margin: 0 0 7px; padding: 7px 8px; border-radius: 7px; font-size: .875rem; line-height: 1.3; }
+.warning { background: #fff0e8; color: #7a2e13; }
+.note { margin-block: 7px 0; background: var(--surface-quiet); color: var(--muted); }
+.actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 10px; border-block-start: 1px solid var(--line); }
+
+@media (max-width: 640px) {
+  .panes { grid-template-columns: minmax(0, 1fr); }
+  .map { block-size: clamp(325px, 105vw, 460px); }
+}
