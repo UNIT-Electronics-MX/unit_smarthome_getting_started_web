@@ -1,0 +1,38 @@
+.figure { margin: 0; display: grid; gap: 8px; min-inline-size: 0; }
+.svg {
+  display: block; inline-size: 100%; max-inline-size: 640px; block-size: auto; margin-inline: auto;
+  padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface);
+  font-family: var(--font-body); overflow: visible; -webkit-tap-highlight-color: transparent;
+}
+
+.module { fill: var(--surface-quiet); stroke: var(--line-strong); stroke-width: 1; }
+.box { fill: var(--surface-quiet); stroke: var(--line-strong); stroke-width: 1; }
+.artFrame { fill: var(--surface); stroke: var(--line); stroke-width: 1; }
+.artFrame[data-kind="photo"] { fill: #fff; }
+.artFrame:not([data-kind]) { fill: var(--pcb); }
+.shield { fill: var(--pcb); stroke: var(--pcb-edge); stroke-width: 1; }
+
+.title { fill: var(--ink); font-size: 13px; font-weight: 750; }
+.head { fill: var(--copper-strong); font-family: var(--font-mono); font-size: 11px; font-weight: 700; }
+.pin { fill: var(--ink); font-size: 12px; font-weight: 600; }
+.onPcb { fill: var(--ink); }
+.hint { fill: var(--muted); font-family: var(--font-mono); font-size: 10.5px; }
+.hintPcb { fill: var(--muted); }
+
+.wire path { fill: none; stroke-linecap: round; }
+.wire .hit { stroke: transparent; stroke-width: 16; }
+.wire .halo { stroke: var(--surface); stroke-width: 7; }
+.wire, .slot { cursor: pointer; transition: opacity .15s ease; }
+.pad { stroke-width: 1.5; }
+.slotHit { fill: transparent; }
+.slot:hover .slotHit { fill: var(--copper-soft); }
+.faded { opacity: .16; }
+
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; color: var(--muted); font-size: .8125rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; inline-size: 18px; block-size: 4px; border-radius: 2px; }
+.tip { flex-basis: 100%; justify-content: center; font-size: .75rem; }
+
+@media (prefers-reduced-motion: reduce) { .wire, .slot { transition: none; } }
+
+@media (max-width: 560px) { .svg { padding: 4px; border: 0; } }

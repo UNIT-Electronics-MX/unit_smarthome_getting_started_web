@@ -1,0 +1,20 @@
+.figure { margin: 0; display: grid; gap: 8px; min-inline-size: 0; }
+.scroller { overflow-x: auto; overscroll-behavior-x: contain; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
+.svg { display: block; inline-size: 100%; min-inline-size: 560px; block-size: auto; padding: 8px; font-family: var(--font-body); }
+
+.title { fill: var(--silk); font-size: 13px; font-weight: 750; }
+.ledTitle { fill: #fff; font-size: 14px; font-weight: 800; }
+.head { fill: var(--pad); font-family: var(--font-mono); font-size: 12px; font-weight: 700; }
+.hint { fill: #c9d4ea; font-family: var(--font-mono); font-size: 10.5px; }
+.pinText { fill: #fff; font-size: 12px; font-weight: 700; }
+.step { fill: var(--muted); font-size: 11px; font-style: italic; }
+.free { fill: var(--muted); font-size: 11px; font-style: italic; }
+.caption { fill: var(--muted); font-size: 12px; }
+
+.wire { fill: none; stroke-width: 3.5; stroke-linecap: round; }
+.halo { fill: none; stroke: var(--surface); stroke-width: 7; }
+
+.legend { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; color: var(--muted); font-size: .8125rem; }
+.legend span { display: inline-flex; align-items: center; gap: 6px; }
+.legend i { display: inline-block; inline-size: 18px; block-size: 4px; border-radius: 2px; }
+.tip { flex-basis: 100%; justify-content: center; font-size: .75rem; }

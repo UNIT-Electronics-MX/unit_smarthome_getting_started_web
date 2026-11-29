@@ -34,25 +34,25 @@ export const NEEDS = [
   "El kit completo: DualMCU ONE, Sensor Shield V5, Hub I2C, PCA9685, puente H MX1508, módulos, cables y tornillería.",
   "Desarmador plano y de cruz, pinzas finas y cautín: hay que soldar pines al NeoPixel, puente H, AHT10 y RC522.",
   "Una computadora con Chrome o Edge y un cable USB C con datos (no solo de carga).",
-  "El eliminador de 12 V / 2 A del kit. La DualMCU ONE acepta hasta 18 V y lo baja a 5 V para todo lo demás.",
+  "El adaptador de 12 V y 2 A del kit, conectado únicamente al jack de la DualMCU ONE.",
 ];
 
 export interface Rule { n: string; title: string; text: string }
 export const RULES: Rule[] = [
   { n: "1", title: "Nada se conecta con corriente", text: "Desenchufa el eliminador y el USB antes de poner o quitar cualquier cable." },
-  { n: "2", title: "G con G, V con V, S con S", text: "G es tierra (negro o café), V es alimentación (rojo), S es la señal (amarillo, naranja o blanco). Si el módulo dice + y -, el + va a V." },
-  { n: "3", title: "D0 y D1 no se tocan", text: "Son la comunicación entre el ESP32 y el RP2040. Si conectas algo ahí, la casa no responde." },
+  { n: "2", title: "Lee las etiquetas de los pines", text: "G es tierra, V es alimentación y S es señal. Comprueba el voltaje y guíate por la serigrafía del módulo." },
+  { n: "3", title: "Deja libres D0 a D3", text: "D0 y D1 son del enlace entre el ESP32 y el RP2040. D2 y D3 comparten las señales del Hub I2C." },
 ];
 
 export const VALIDATE = [
-  "De dónde toma su VCC el lector RFID RC522 (es de 3.3 V y se daña a 5 V).",
-  "Si el jumper SEL de la Sensor Shield va puesto, es decir, si la fila V entrega 5 V hacia una placa con lógica de 3.3 V.",
-  "El orden físico de la cadena de NeoPixel y la alimentación del puente H.",
+  "El lector RC522 requiere 3.3 V. Localiza un pin 3V3 de la DualMCU ONE y comprueba su voltaje.",
+  "Comprueba la fila V de la Shield y la posición de SEL en tu revisión de la placa. Las entradas GPIO del RP2040 no admiten señales de 5 V.",
+  "Los 12 V del adaptador entran por el jack. Comprueba la alimentación de cada módulo antes de conectarlo.",
 ];
 
 /* ---------- Paso 0: firmware ---------- */
 export const FIRMWARE = {
-  intro: "La DualMCU ONE llega sin programa. Sin él no se mueve el servo, no enciende la pantalla y no puedes probar nada. Hazlo primero, con la placa suelta sobre la mesa.",
+  intro: "Programa el ESP32 y el RP2040 con la DualMCU ONE sobre la mesa, antes de montar la puerta.",
   esp32: {
     title: "ESP32 · WiFi y app",
     text: "Conecta la DualMCU por USB C y presiona el botón. El navegador carga el programa y los archivos de la página de configuración WiFi.",
@@ -69,11 +69,12 @@ export const FIRMWARE = {
   },
   check: "Para comprobar: conecta la OLED al Hub I2C, el Hub a la DualMCU y alimenta. La pantalla muestra el logo de UNIT y el mensaje de inicio de sensores.",
   ide: {
-    title: "Prefiero compilarlo en Arduino IDE",
+    title: "Cómo cargar el código desde Arduino IDE",
     boards: "Agrega los paquetes de placas de UNIT para RP2040 y ESP32; las ligas están en el README de la DualMCU ONE.",
     libsRp: ["ArduinoJson", "Adafruit AHT10", "Adafruit GFX Library", "Adafruit SSD1306", "Adafruit NeoPixel", "Adafruit PWM Servo Driver Library", "IRremote", "MFRC522"],
     libsEsp: ["ArduinoJson", "Async TCP", "ESP Async WebServer"],
     steps: [
+      "Descarga el proyecto en la sección Código y descomprime el ZIP.",
       "ESP32: instala el plugin arduino-littlefs-upload (.vsix) en C:\\Users\\<usuario>\\.arduinoIDE\\plugins y reinicia el IDE.",
       "ESP32: abre software/ESP32/Smart_Home_App_ESP_COMV4, presiona Ctrl + Shift + P y elige \"Upload LittleFS to Pico/ESP8266/ESP32\". Después sube el programa.",
       "RP2040: abre software/RP2040/Smart_Home_RP_V1 y súbelo con la placa y el puerto del RP2040.",
@@ -114,70 +115,85 @@ export const BUILD: BuildStep[] = [
 
 /* ---------- Pines ---------- */
 export type Dest = "shield" | "hub" | "pca" | "hbridge";
-export interface Wire { from: string; to: string; color: "s" | "v" | "g" | "sda" | "scl" | "o" }
+export type ModuleId = "ldr" | "enc" | "neo" | "touch" | "buzzer" | "rfid" | "pir" | "flame" | "rain" | "ir" | "oled" | "aht" | "pca" | "servo" | "motor";
+export const SHIELD_TERMINALS = ["S", "V", "G"] as const;
+export type ShieldTerminal = typeof SHIELD_TERMINALS[number];
+export type Wire = {
+  from: string;
+  gpio?: number;
+} & (
+  | { shield: { row: string; terminal: ShieldTerminal }; to?: never }
+  | { shield?: never; to: string }
+);
 export interface ModuleInfo {
-  id: string;
+  id: ModuleId;
   name: string;
   dest: Dest;
-  rows: string[];            // filas de la Shield que ocupa (para resaltarlas)
+  summary: string;
+  test: string;
   where: string;             // resumen corto
   wires: Wire[];
-  gpio?: string;             // GPIO del RP2040 (de parametros.h)
   note?: string;
   danger?: string;
   diagram?: string;
 }
 
 export const MODULES: ModuleInfo[] = [
-  { id: "ldr", name: "Fotoresistor KY-018", dest: "shield", rows: ["A0"], where: "Shield A0", gpio: "26 (PIN_FOTORRESISTOR)",
-    wires: [{ from: "S", to: "A0 · S", color: "s" }, { from: "+", to: "A0 · V", color: "v" }, { from: "-", to: "A0 · G", color: "g" }] },
-  { id: "enc", name: "Encoder KY-040", dest: "shield", rows: ["A1", "A2", "A3"], where: "Shield A1, A2, A3", gpio: "27, 28, 29 (PIN_ENCODER_A, _B, PIN_BOTON_ENCODER)",
-    wires: [{ from: "CLK", to: "A1 · S", color: "s" }, { from: "DT", to: "A2 · S", color: "o" }, { from: "SW", to: "A3 · S", color: "sda" }, { from: "+", to: "A1 · V", color: "v" }, { from: "GND", to: "A1 · G", color: "g" }],
+  { id: "ldr", name: "Fotoresistor KY-018", dest: "shield", summary: "Mide la luz ambiental para automatizar la iluminación.", test: "Cubre el fotoresistor con la mano y comprueba que la lectura cambie.", where: "Shield A0",
+    wires: [{ from: "S", shield: { row: "A0", terminal: "S" }, gpio: 26 }, { from: "+", shield: { row: "A0", terminal: "V" } }, { from: "−", shield: { row: "A0", terminal: "G" } }] },
+  { id: "enc", name: "Encoder KY-040", dest: "shield", summary: "Navega por el menú y confirma opciones con su pulsador.", test: "Gíralo en ambos sentidos y presiónalo; el menú debe responder a las tres acciones.", where: "Shield A1, A2, A3",
+    wires: [{ from: "CLK", shield: { row: "A1", terminal: "S" }, gpio: 27 }, { from: "DT", shield: { row: "A2", terminal: "S" }, gpio: 28 }, { from: "SW", shield: { row: "A3", terminal: "S" }, gpio: 29 }, { from: "+", shield: { row: "A1", terminal: "V" } }, { from: "GND", shield: { row: "A1", terminal: "G" } }],
     note: "Si el menú gira al revés, CLK y DT están cambiados.", diagram: "encoder.png" },
-  { id: "neo", name: "NeoPixel WS2812 ×3", dest: "shield", rows: ["A4"], where: "Shield A4 (cadena de 3)", gpio: "22 (PIN_NEO_PIXEL)",
-    wires: [{ from: "DIN (LED 1)", to: "A4 · S", color: "s" }, { from: "+5V", to: "A4 · V", color: "v" }, { from: "GND", to: "A4 · G", color: "g" }, { from: "DOUT (LED 1)", to: "DIN (LED 2)", color: "s" }, { from: "DOUT (LED 2)", to: "DIN (LED 3)", color: "s" }],
-    danger: "+5V y GND invertidos queman el LED en segundos.", diagram: "neopixel.png" },
-  { id: "touch", name: "Botón táctil TTP223B", dest: "shield", rows: ["A5"], where: "Shield A5", gpio: "23 (PIN_BOTON_CAPACITIVO)",
-    wires: [{ from: "I/O", to: "A5 · S", color: "s" }, { from: "VCC", to: "A5 · V", color: "v" }, { from: "GND", to: "A5 · G", color: "g" }] },
-  { id: "buzzer", name: "Buzzer KY-006", dest: "shield", rows: ["D4"], where: "Shield D4", gpio: "9 (PIN_BUZZER)",
-    wires: [{ from: "S", to: "D4 · S", color: "s" }, { from: "+", to: "D4 · V", color: "v" }, { from: "-", to: "D4 · G", color: "g" }] },
-  { id: "rfid", name: "Lector RFID RC522", dest: "shield", rows: ["D5", "D10", "D11", "D12", "D13"], where: "Shield D10 a D13 y D5", gpio: "SS 17, RST 11, SPI0 16/18/19",
-    wires: [{ from: "SDA", to: "D10 · S", color: "s" }, { from: "SCK", to: "D13 · S", color: "o" }, { from: "MOSI", to: "D11 · S", color: "sda" }, { from: "MISO", to: "D12 · S", color: "sda" }, { from: "RST", to: "D5 · S", color: "s" }, { from: "GND", to: "D10 · G", color: "g" }, { from: "3.3V", to: "3.3 V (por validar)", color: "v" }],
-    danger: "Es de 3.3 V: su 3.3V nunca va a una fila V (5 V). IRQ queda libre.", diagram: "rfid.png" },
-  { id: "pir", name: "Sensor de movimiento PIR HC-SR505", dest: "shield", rows: ["D6"], where: "Shield D6", gpio: "8 (PIN_PIR)",
-    wires: [{ from: "OUT", to: "D6 · S", color: "s" }, { from: "+", to: "D6 · V", color: "v" }, { from: "-", to: "D6 · G", color: "g" }] },
-  { id: "flame", name: "Sensor de flama KY-026", dest: "shield", rows: ["D7"], where: "Shield D7", gpio: "10 (PIN_FLAMA)",
-    wires: [{ from: "DO", to: "D7 · S", color: "s" }, { from: "+", to: "D7 · V", color: "v" }, { from: "G", to: "D7 · G", color: "g" }], note: "AO no se usa." },
-  { id: "rain", name: "Sensor de lluvia FC-37", dest: "shield", rows: ["D8"], where: "Shield D8", gpio: "2 (PIN_LLUVIA)",
-    wires: [{ from: "DO", to: "D8 · S", color: "s" }, { from: "VCC", to: "D8 · V", color: "v" }, { from: "GND", to: "D8 · G", color: "g" }],
-    note: "Son dos placas: la de pistas va al comparador con el cable de 2 vías, y solo el comparador va a la Shield. AO no se usa." },
-  { id: "ir", name: "Receptor IR HX1838", dest: "shield", rows: ["D9"], where: "Shield D9", gpio: "3 (PIN_IR)",
-    wires: [{ from: "S", to: "D9 · S", color: "s" }, { from: "+", to: "D9 · V", color: "v" }, { from: "-", to: "D9 · G", color: "g" }], note: "El control remoto usa una pila CR2025." },
-  { id: "oled", name: "Pantalla OLED SSD1315", dest: "hub", rows: [], where: "Hub I2C, cualquier puerto",
-    wires: [{ from: "GND", to: "GND", color: "g" }, { from: "VCC", to: "VCC", color: "v" }, { from: "SCL", to: "SCL", color: "scl" }, { from: "SDA", to: "SDA", color: "sda" }],
+  { id: "neo", name: "NeoPixel WS2812 ×3", dest: "shield", summary: "Iluminación RGB direccionable en una cadena de tres puntos.", test: "Ejecuta la prueba de color y verifica rojo, verde y azul en los tres LED.", where: "Shield A4 (cadena de 3)",
+    wires: [{ from: "DIN (LED 1)", shield: { row: "A4", terminal: "S" }, gpio: 22 }, { from: "+5V (los 3 LED)", shield: { row: "A4", terminal: "V" } }, { from: "GND (los 3 LED)", shield: { row: "A4", terminal: "G" } }, { from: "DOUT (LED 1)", to: "DIN del LED 2" }, { from: "DOUT (LED 2)", to: "DIN del LED 3" }, { from: "DOUT (LED 3)", to: "Sin conexión" }],
+    danger: "Verifica la polaridad de los tres LED y los 5 V de alimentación.", diagram: "neopixel.png" },
+  { id: "touch", name: "Botón táctil TTP223B", dest: "shield", summary: "Entrada capacitiva para controlar una función con un toque.", test: "Toca la superficie marcada; el estado debe cambiar sin mantener presión.", where: "Shield A5",
+    wires: [{ from: "I/O", shield: { row: "A5", terminal: "S" }, gpio: 23 }, { from: "VCC", shield: { row: "A5", terminal: "V" } }, { from: "GND", shield: { row: "A5", terminal: "G" } }] },
+  { id: "buzzer", name: "Buzzer KY-006", dest: "shield", summary: "Genera alertas y confirmaciones sonoras.", test: "Activa el sonido desde el menú y escucha un tono claro, sin vibración mecánica.", where: "Shield D4",
+    wires: [{ from: "S", shield: { row: "D4", terminal: "S" }, gpio: 9 }, { from: "Pin central", shield: { row: "D4", terminal: "V" } }, { from: "−", shield: { row: "D4", terminal: "G" } }],
+    note: "El manual del kit conecta el pin central a V. Si tu módulo lo marca como NC, déjalo libre." },
+  { id: "rfid", name: "Lector RFID RC522", dest: "shield", summary: "Identifica la tarjeta y el llavero para el control de acceso.", test: "Acerca la tarjeta y después el llavero; la pantalla debe mostrar una lectura RFID.", where: "Shield D10 a D13 y D5",
+    wires: [{ from: "SDA (SS/CS)", shield: { row: "D10", terminal: "S" }, gpio: 17 }, { from: "SCK", shield: { row: "D13", terminal: "S" }, gpio: 18 }, { from: "MOSI", shield: { row: "D11", terminal: "S" }, gpio: 19 }, { from: "MISO", shield: { row: "D12", terminal: "S" }, gpio: 16 }, { from: "IRQ", to: "Sin conexión" }, { from: "GND", shield: { row: "D10", terminal: "G" } }, { from: "RST", shield: { row: "D5", terminal: "S" }, gpio: 11 }, { from: "3.3V", to: "Pin 3V3 de la DualMCU ONE, con tierra común" }],
+    danger: "Alimenta el lector solo con 3.3 V. Comprueba el pin 3V3 en el plano de tu placa. La etiqueta SDA del lector se usa como selección de chip en SPI.", diagram: "rfid.png" },
+  { id: "pir", name: "Sensor de movimiento PIR HC-SR505", dest: "shield", summary: "Detecta movimiento de personas mediante radiación infrarroja pasiva.", test: "Espera unos segundos tras encender y mueve la mano frente al domo.", where: "Shield D6",
+    wires: [{ from: "OUT", shield: { row: "D6", terminal: "S" }, gpio: 8 }, { from: "VCC (+)", shield: { row: "D6", terminal: "V" } }, { from: "GND (−)", shield: { row: "D6", terminal: "G" } }] },
+  { id: "flame", name: "Sensor de flama KY-026", dest: "shield", summary: "Detecta radiación infrarroja asociada a una flama.", test: "Prueba solo bajo supervisión y a distancia; confirma el cambio de la salida digital.", where: "Shield D7",
+    wires: [{ from: "DO", shield: { row: "D7", terminal: "S" }, gpio: 10 }, { from: "+", shield: { row: "D7", terminal: "V" } }, { from: "G", shield: { row: "D7", terminal: "G" } }, { from: "AO", to: "Sin conexión" }] },
+  { id: "rain", name: "Sensor de lluvia FC-37", dest: "shield", summary: "Detecta gotas de agua mediante una placa de pistas y un comparador.", test: "Con el sistema apagado humedece ligeramente la placa; enciende y verifica el cambio.", where: "Shield D8",
+    wires: [{ from: "DO", shield: { row: "D8", terminal: "S" }, gpio: 2 }, { from: "VCC", shield: { row: "D8", terminal: "V" } }, { from: "GND", shield: { row: "D8", terminal: "G" } }, { from: "AO", to: "Sin conexión" }, { from: "Entrada de 2 pines del comparador", to: "Placa detectora" }],
+    note: "Mantén secos el comparador y sus conectores." },
+  { id: "ir", name: "Receptor IR HX1838", dest: "shield", summary: "Recibe instrucciones del control remoto infrarrojo.", test: "Apunta el control al receptor y prueba varios botones con la pila instalada.", where: "Shield D9",
+    wires: [{ from: "S", shield: { row: "D9", terminal: "S" }, gpio: 3 }, { from: "+", shield: { row: "D9", terminal: "V" } }, { from: "−", shield: { row: "D9", terminal: "G" } }], note: "El control remoto usa una pila CR2025." },
+  { id: "oled", name: "Pantalla OLED SSD1315", dest: "hub", summary: "Muestra el estado, lecturas y menú local del sistema.", test: "Al encender debe aparecer el logotipo de UNIT y el mensaje de inicio.", where: "Hub I2C, cualquier puerto",
+    wires: [{ from: "GND", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "SDA", to: "Hub · SDA", gpio: 4 }],
     note: "Conecta por nombre de pin, no por posición.", diagram: "hub.png" },
-  { id: "aht", name: "Sensor AHT10", dest: "hub", rows: [], where: "Hub I2C, cualquier puerto",
-    wires: [{ from: "GND", to: "GND", color: "g" }, { from: "VCC", to: "VCC", color: "v" }, { from: "SCL", to: "SCL", color: "scl" }, { from: "SDA", to: "SDA", color: "sda" }], diagram: "hub.png" },
-  { id: "pca", name: "PCA9685", dest: "hub", rows: [], where: "Hub I2C + bornera V+ desde la Shield",
-    wires: [{ from: "GND / VCC / SDA / SCL", to: "Hub I2C (Qwiic a Dupont)", color: "sda" }, { from: "V+ bornera", to: "Shield V", color: "v" }, { from: "GND bornera", to: "Shield G", color: "g" }],
-    note: "Tiene dos alimentaciones: VCC para el chip (del Hub) y V+ para servo y puente H (de la Shield). Las dos se necesitan.", diagram: "hub.png" },
-  { id: "servo", name: "Servo SG90", dest: "pca", rows: [], where: "PCA9685 canal 0",
-    wires: [{ from: "naranja", to: "canal 0 · PWM", color: "o" }, { from: "rojo", to: "canal 0 · V+", color: "v" }, { from: "café", to: "canal 0 · GND", color: "g" }], diagram: "servo.png" },
-  { id: "motor", name: "Puente H MX1508 + motor DC", dest: "hbridge", rows: [], where: "PCA9685 canales 1 y 2 → puente H → motor",
-    wires: [{ from: "IN1", to: "canal 1 · PWM", color: "s" }, { from: "IN2", to: "canal 2 · PWM", color: "o" }, { from: "+", to: "V+", color: "v" }, { from: "-", to: "GND", color: "g" }, { from: "MOTOR A", to: "cables del motor", color: "s" }],
-    danger: "El motor nunca va directo a la Shield ni al PCA9685. + y - invertidos queman el puente H y luego el motor.", diagram: "motor.png" },
+  { id: "aht", name: "Sensor AHT10", dest: "hub", summary: "Mide temperatura y humedad ambiental a través del bus I2C.", test: "Sujétalo cerca sin tocar el sensor y verifica que temperatura y humedad se actualicen.", where: "Hub I2C, cualquier puerto",
+    wires: [{ from: "GND", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "SDA", to: "Hub · SDA", gpio: 4 }], diagram: "hub.png" },
+  { id: "pca", name: "PCA9685", dest: "hub", summary: "Distribuye señales PWM para el servo y el control del motor.", test: "Confirma que el servo se centre; eso valida I2C, VCC y la alimentación V+.", where: "Hub I2C + bornera V+ desde la Shield",
+    wires: [{ from: "GND del cabezal", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SDA", to: "Hub · SDA", gpio: 4 }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "V+ de la bornera", to: "Shield · V (verifica 5 V)" }, { from: "GND de la bornera", to: "Shield · G" }, { from: "CH0 · PWM / V+ / GND", to: "Servo SG90" }, { from: "CH1 y CH2 · PWM", to: "MX1508 · IN1 e IN2" }],
+    note: "VCC alimenta la lógica desde el Hub. V+ alimenta el servo desde la Shield.", diagram: "hub.png" },
+  { id: "servo", name: "Servo SG90", dest: "pca", summary: "Abre y cierra la puerta principal de la maqueta.", test: "Enciende antes de montar el brazo: debe moverse una vez hasta la posición central.", where: "PCA9685 canal 0",
+    wires: [{ from: "Naranja (señal)", to: "PCA9685 · CH0 PWM" }, { from: "Rojo (alimentación)", to: "PCA9685 · CH0 V+" }, { from: "Café (tierra)", to: "PCA9685 · CH0 GND" }], diagram: "servo.png" },
+  { id: "motor", name: "Puente H MX1508 + motor DC", dest: "hbridge", summary: "Controla el ventilador y permite variar el sentido o la velocidad.", test: "Activa el ventilador desde el menú; debe girar libremente y detenerse sin calentarse.", where: "PCA9685 canales 1 y 2 → puente H → motor",
+    wires: [{ from: "IN1", to: "PCA9685 · CH1 PWM" }, { from: "IN2", to: "PCA9685 · CH2 PWM" }, { from: "+", to: "Shield · V (alimentación del motor)" }, { from: "−", to: "Shield · G (tierra común)" }, { from: "MOTOR A (par de salida)", to: "Los dos cables del motor" }, { from: "IN3, IN4 y MOTOR B", to: "Sin conexión" }],
+    danger: "Conecta el motor solo a las salidas MOTOR A del puente H y verifica la polaridad de su alimentación." },
 ];
 
-export interface ShieldRow { pin: string; side: "a" | "d"; reserved?: string }
+/** Filas G/V/S de la Sensor Shield V5 y el GPIO del RP2040 que llega a cada una a través de la DualMCU ONE. */
+export interface ShieldRow { pin: string; side: "a" | "d"; gpio: number; reserved?: string }
 export const SHIELD_ROWS: ShieldRow[] = [
-  ...["A0", "A1", "A2", "A3", "A4", "A5"].map((pin) => ({ pin, side: "a" as const })),
-  { pin: "D0", side: "d", reserved: "ESP32 ↔ RP2040" }, { pin: "D1", side: "d", reserved: "ESP32 ↔ RP2040" },
-  { pin: "D2", side: "d" }, { pin: "D3", side: "d" },
-  ...["D4", "D5", "D6", "D7", "D8", "D9", "D10", "D11", "D12", "D13"].map((pin) => ({ pin, side: "d" as const })),
+  { pin: "A0", side: "a", gpio: 26 }, { pin: "A1", side: "a", gpio: 27 }, { pin: "A2", side: "a", gpio: 28 },
+  { pin: "A3", side: "a", gpio: 29 }, { pin: "A4", side: "a", gpio: 22 }, { pin: "A5", side: "a", gpio: 23 },
+  { pin: "D0", side: "d", gpio: 1, reserved: "ESP32 ↔ RP2040" }, { pin: "D1", side: "d", gpio: 0, reserved: "ESP32 ↔ RP2040" },
+  { pin: "D2", side: "d", gpio: 5, reserved: "I2C · SCL" }, { pin: "D3", side: "d", gpio: 4, reserved: "I2C · SDA" },
+  { pin: "D4", side: "d", gpio: 9 }, { pin: "D5", side: "d", gpio: 11 }, { pin: "D6", side: "d", gpio: 8 },
+  { pin: "D7", side: "d", gpio: 10 }, { pin: "D8", side: "d", gpio: 2 }, { pin: "D9", side: "d", gpio: 3 },
+  { pin: "D10", side: "d", gpio: 17 }, { pin: "D11", side: "d", gpio: 19 }, { pin: "D12", side: "d", gpio: 16 },
+  { pin: "D13", side: "d", gpio: 18 },
 ];
 
 export const DELICATE = [
-  { id: "motor", title: "Motor DC y puente H", image: "motor.png", points: ["El motor nunca va directo a la Shield ni al PCA9685.", "Del PCA9685 al puente H solo van dos señales: canal 1 a IN1 y canal 2 a IN2.", "+ y - del puente H invertidos queman el puente H y luego el motor."] },
+  { id: "motor", title: "Motor DC y puente H", image: "componentes/motor-pinout.webp", points: ["El motor se conecta al par MOTOR A del MX1508.", "Del PCA9685 al puente H van dos señales: canal 1 a IN1 y canal 2 a IN2.", "La alimentación del MX1508 viene de la Shield. Comprueba la polaridad."] },
   { id: "neo", title: "NeoPixel en cadena", image: "neopixel.png", points: ["La señal entra por DIN y sale por DOUT; la flecha marca el sentido.", "+5V a V y GND a G. Invertidos, el LED se quema en segundos.", "Si uno no enciende y los que siguen tampoco, la cadena está al revés."] },
   { id: "rfid", title: "Lector RFID RC522", image: "rfid.png", points: ["Es de 3.3 V. Su 3.3V nunca va a una fila V.", "7 cables hembra-hembra; IRQ queda libre."] },
   { id: "hub", title: "Hub I2C y cables Qwiic", image: "hub.png", points: ["El Qwiic solo entra en un sentido; no lo fuerces.", "En el Qwiic a Dupont, cada color va al pin con el mismo nombre. Cada módulo puede tener otro orden."] },

@@ -1,0 +1,9 @@
+.detail { display: grid; gap: 8px; min-inline-size: 0; container-type: inline-size; }
+.destination { margin: 0; color: var(--copper-strong); font-weight: 750; }
+.layout, .assignment { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 10px 16px; }
+.warning, .note { margin: 0; padding: 7px 9px; border-radius: var(--radius-m); font-size: .875rem; }
+.warning { background: var(--warning-soft); color: var(--warning-strong); }
+.note { background: var(--surface-quiet); color: var(--muted); }
+@container (min-width: 650px) {
+  .layout:not([data-chain]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
+}

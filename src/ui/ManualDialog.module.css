@@ -1,0 +1,33 @@
+:global(html):has(.dialog[open]) { overflow: hidden; scrollbar-gutter: stable; }
+
+.dialog {
+  --dialog-available-height: calc(100dvh - 2 * var(--gutter));
+  inline-size: min(900px, calc(100% - 2 * var(--gutter)));
+  max-inline-size: none;
+  max-block-size: var(--dialog-available-height);
+  margin: auto;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-l);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-l);
+}
+.dialog::backdrop { background: rgb(9 14 27 / .72); }
+.frame { display: grid; grid-template-rows: auto minmax(0, 1fr); max-block-size: var(--dialog-available-height); }
+.header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px clamp(12px, 2.5vw, 22px);
+  border-block-end: 1px solid var(--line);
+  background: var(--surface);
+}
+.header h2 { margin: 0; font-size: clamp(1rem, 3vw, 1.4rem); line-height: 1.2; }
+.content { min-inline-size: 0; overflow: auto; overscroll-behavior: contain; padding: clamp(10px, 2.5vw, 22px); }
+
+@media (max-width: 550px) {
+  .dialog { --dialog-available-height: calc(100dvh - 16px); inline-size: calc(100% - 16px); }
+}

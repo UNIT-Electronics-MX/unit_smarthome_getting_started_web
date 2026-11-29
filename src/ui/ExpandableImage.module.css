@@ -1,0 +1,33 @@
+.trigger {
+  display: block;
+  position: relative;
+  inline-size: 100%;
+  min-inline-size: 0;
+  padding: 0;
+  border: 0;
+  border-radius: inherit;
+  background: #fff;
+  cursor: zoom-in;
+}
+.trigger img {
+  display: block;
+  inline-size: 100%;
+  block-size: var(--thumbnail-height, auto);
+  aspect-ratio: var(--thumbnail-ratio, auto);
+  padding: var(--thumbnail-padding, 5px);
+  object-fit: contain;
+  border-radius: inherit;
+}
+.badge { position: absolute; inset: auto 6px 6px auto; pointer-events: none; }
+.badge.compactBadge { inset: auto 2px 2px auto; min-block-size: 18px; inline-size: 18px; padding: 0; }
+.trigger:hover .badge { border-color: var(--copper); color: var(--copper-strong); }
+.image {
+  display: block;
+  inline-size: 100%;
+  block-size: min(64dvh, 650px);
+  max-block-size: calc(var(--dialog-available-height) - 110px);
+  padding: 8px;
+  border-radius: var(--radius-m);
+  background: #fff;
+  object-fit: contain;
+}

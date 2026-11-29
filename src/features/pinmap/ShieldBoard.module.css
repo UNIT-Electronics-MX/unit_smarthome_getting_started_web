@@ -1,0 +1,59 @@
+.figure { margin: 0; display: grid; gap: 6px; min-inline-size: 0; }
+.scroller { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 8px; }
+.svg { display: block; inline-size: 100%; min-inline-size: 480px; max-inline-size: 700px; block-size: auto; margin-inline: auto; font-family: var(--font-body); }
+.caption { color: var(--muted); font-size: .8125rem; text-align: center; }
+.swipe { display: none; font-weight: 700; }
+@media (max-width: 620px) { .swipe { display: inline; } }
+
+/* DualMCU ONE (debajo) */
+.dual { fill: #07090e; stroke: #2a2f3a; stroke-width: 2; }
+.usb { fill: #c3c9d3; stroke: #6f7784; stroke-width: 2; }
+.jack { fill: #12141a; stroke: #3a3f4a; stroke-width: 2; }
+.jackHole { fill: #000; stroke: #555c68; stroke-width: 3; }
+.buttons rect { fill: #2b2f38; stroke: #6f7784; stroke-width: 1.5; }
+.buttons circle { fill: #d8dde6; }
+.dualSilk { fill: #e8ecf5; font-family: var(--font-mono); font-size: 12px; }
+.dualTitle { fill: #fff; font-size: 22px; font-weight: 800; }
+.qwiic rect:first-child, .qwiicOn rect:first-child { fill: #efe6d2; stroke: #9a8f78; stroke-width: 2; }
+.qwiicOn rect:first-child { stroke: var(--w-sda); stroke-width: 4; }
+.qwiicPin { fill: #c9a65a; }
+
+/* Sensor Shield V5 */
+.shield { fill: #1f6fbf; stroke: #135496; stroke-width: 3; filter: drop-shadow(0 4px 5px rgb(0 0 0 / .35)); }
+.mount { fill: var(--surface); stroke: #d9dee8; stroke-width: 4; }
+.female { fill: #15171d; }
+.socket { fill: #000; stroke: #2c3038; stroke-width: 1; }
+.maleG { fill: #1a1b1f; }
+.maleV { fill: #e0352b; }
+.maleS { fill: #f3f3f1; }
+.maleY { fill: #f5d33d; }
+.pinTip { fill: #d4b062; }
+.edgeLabel { fill: #f4f8ff; font-family: var(--font-mono); font-size: 13px; font-weight: 600; }
+.silk { fill: #f4f8ff; font-family: var(--font-mono); font-size: 14px; font-weight: 600; letter-spacing: .04em; }
+.silkSmall { fill: #f4f8ff; font-family: var(--font-mono); font-size: 11px; }
+.silkTitle { fill: #f4f8ff; font-family: var(--font-mono); font-size: 18px; font-weight: 700; }
+.letter { fill: #f4f8ff; font-family: var(--font-mono); font-size: 15px; font-weight: 700; }
+.num { fill: #f4f8ff; font-family: var(--font-mono); font-size: 15px; font-weight: 700; }
+.numReserved { fill: #ffc2bd; }
+.gpio { fill: #cfe0ff; font-family: var(--font-mono); font-size: 12px; }
+.resetBase { fill: #c9ccd2; stroke: #8b9099; stroke-width: 2; }
+.resetCap { fill: #d8381f; stroke: #8f1d0d; stroke-width: 2; }
+.led { fill: #f2f2f2; stroke: #9aa0aa; }
+.terminal { fill: #2a7de1; stroke: #154f99; stroke-width: 2; }
+.screw { fill: #cfd4dc; stroke: #7c838f; stroke-width: 3; }
+
+/* Filas */
+.rowBg { fill: transparent; }
+.used { fill: rgb(255 255 255 / .12); }
+.mine { fill: rgb(255 174 101 / .32); stroke: var(--pad); stroke-width: 2; }
+.reserved { fill: rgb(255 80 80 / .22); }
+.hot { stroke: #fff; stroke-width: 3; }
+.cross { stroke: #ff5a52; stroke-width: 3.5; stroke-linecap: round; }
+.pickable { cursor: pointer; }
+.pickable:hover .rowBg { stroke: var(--pad); stroke-width: 2; }
+
+/* Etiquetas */
+.leader { fill: none; stroke-width: 3; stroke-linecap: round; }
+.pill { fill: var(--surface); stroke-width: 3; }
+.pillText { fill: var(--ink); font-size: 15px; font-weight: 700; }
+.routeText { fill: var(--ink); font-size: 17px; font-weight: 700; }

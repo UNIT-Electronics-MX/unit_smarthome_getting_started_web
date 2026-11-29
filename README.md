@@ -33,6 +33,17 @@ Sin `public/firmware/manifest.json` la página muestra el camino con Arduino IDE
 tools/build-firmware.sh ../unit_kit_smarthome public/firmware
 ```
 
+## Modelos 3D
+
+La sección **Modelos 3D** carga los GLB de `public/modelos/` bajo demanda. Las fichas y los diagramas usan vistas WebP capturadas desde esos mismos GLB. Las descargas ZIP conservan los STEP originales. Para regenerar los GLB y ZIP con los archivos de `bk/`, instala las dependencias del proyecto y asegúrate de tener `zip` disponible:
+
+```bash
+node tools/convert-cad.mjs
+node tools/convert-cad.mjs oled mx1508 hub rfid tarjeta llavero
+```
+
+El STEP de la DualMCU ocupa unos 79 MB. Open CASCADE nativo también conserva mejor los materiales del MX1508 y el RC522. Usa `UNIT_OCCT_DRAW=/ruta/a/DRAWEXE node tools/convert-cad.mjs dualmcu mx1508 rfid` para esas piezas. La compilación web usa los archivos ya convertidos.
+
 ## Pendiente de validar
 
 - Alimentación del RC522 (3.3 V) y jumper SEL de la Sensor Shield.

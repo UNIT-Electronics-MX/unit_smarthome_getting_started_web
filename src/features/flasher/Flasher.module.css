@@ -1,7 +1,7 @@
 .flasher { display: grid; gap: 10px; }
 .primary {
   justify-self: start; border: 0; border-radius: var(--radius-m); padding: 12px 20px;
-  background: var(--copper); color: var(--surface); font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block;
+  background: var(--unit-orange); color: var(--unit-on-orange); font-weight: 700; cursor: pointer; text-decoration: none; display: inline-block;
 }
 .primary:disabled { opacity: 0.7; cursor: progress; }
 .secondary {

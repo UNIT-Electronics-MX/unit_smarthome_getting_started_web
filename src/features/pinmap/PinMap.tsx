@@ -1,90 +1,97 @@
-import { useState } from "react";
-import { MODULES, SHIELD_ROWS, img, type ModuleInfo, type Wire } from "@/content/kit";
+import { useRef, useState } from "react";
+import { MODULES, SHIELD_ROWS, SHIELD_TERMINALS, type ShieldRow } from "@/content/kit";
+import buttons from "@/ui/ManualButton.module.css";
+import { PinoutDetail } from "./PinoutDetail";
+import { ShieldBoard } from "./ShieldBoard";
 import s from "./PinMap.module.css";
 
-const DEST_LABEL: Record<ModuleInfo["dest"], string> = {
-  shield: "Sensor Shield", hub: "Hub I2C", pca: "PCA9685", hbridge: "Puente H",
-};
-const COLOR: Record<Wire["color"], string> = {
-  s: "var(--w-scl)", v: "var(--w-vcc)", g: "var(--w-gnd)", sda: "var(--w-sda)", scl: "var(--w-scl)", o: "var(--w-res)",
-};
+const SIDES = [{ id: "a", name: "Analógico" }, { id: "d", name: "Digital" }] as const;
+const TERMINALS = { S: "S · Señal", V: "V · VCC", G: "G · GND" };
 
-function rowOwner(pin: string): ModuleInfo | undefined {
-  return MODULES.find((m) => m.rows.includes(pin));
+function moduleAt(pin: string) {
+  return MODULES.find((module) => module.wires.some((wire) => wire.shield?.row === pin));
 }
 
-export function PinMap() {
-  const [selId, setSelId] = useState("neo");
-  const sel = MODULES.find((m) => m.id === selId) ?? MODULES[0]!;
-  const used = (pin: string, col: "S" | "V" | "G") =>
-    sel.wires.some((w) => w.to.startsWith(`${pin} · ${col}`));
+function rowLabel(row: ShieldRow) {
+  return `${row.pin} · ${row.reserved ?? moduleAt(row.pin)?.name ?? "Libre"}`;
+}
 
-  const rows = (side: "a" | "d") => SHIELD_ROWS.filter((r) => r.side === side).map((r) => {
-    const owner = rowOwner(r.pin);
-    const active = sel.rows.includes(r.pin);
-    return (
-      <button
-        key={r.pin}
-        type="button"
-        className={`${s.row} ${active ? s.active : ""} ${r.reserved ? s.reserved : ""}`}
-        onClick={() => owner && setSelId(owner.id)}
-        disabled={!owner}
-        aria-pressed={active}
-      >
-        <span className={s.pin}>{r.pin}</span>
-        <span className={s.dots} aria-hidden="true">
-          {(["S", "V", "G"] as const).map((c) => (
-            <i key={c} className={`${s.dot} ${s[`d${c}`]} ${active && used(r.pin, c) ? s.on : ""}`} />
-          ))}
-        </span>
-        <span className={s.owner}>{r.reserved ? `No usar · ${r.reserved}` : owner ? owner.name : "libre"}</span>
-      </button>
-    );
-  });
+export function PinMap({ showComponentLink = true }: { showComponentLink?: boolean }) {
+  const [pin, setPin] = useState("A4");
+  const detail = useRef<HTMLElement>(null);
+  const row = SHIELD_ROWS.find((entry) => entry.pin === pin);
+  const module = moduleAt(pin);
+  const usedRows = SHIELD_ROWS.filter(({ pin }) => moduleAt(pin)).map(({ pin }) => pin);
+
+  function pickFromBoard(pin: string) {
+    setPin(pin);
+    requestAnimationFrame(() => {
+      detail.current?.focus({ preventScroll: true });
+      detail.current?.scrollIntoView({ block: "start" });
+    });
+  }
 
   return (
     <div className={s.wrap}>
-      <div className={s.list} role="list" aria-label="Módulos">
-        {(["shield", "hub", "pca", "hbridge"] as const).map((dest) => (
-          <div key={dest} className={s.group}>
-            <p className={s.groupTitle}>{DEST_LABEL[dest]}</p>
-            {MODULES.filter((m) => m.dest === dest).map((m) => (
-              <button key={m.id} type="button" role="listitem" aria-pressed={m.id === selId}
-                className={`${s.mod} ${m.id === selId ? s.modOn : ""}`} onClick={() => setSelId(m.id)}>
-                <strong>{m.name}</strong><span>{m.where}</span>
-              </button>
+      <fieldset className={s.picker}>
+        <legend>Fila de la Sensor Shield</legend>
+        <label className={s.mobile}>
+          <span className="visually-hidden">Seleccionar fila</span>
+          <select value={pin} onChange={(event) => setPin(event.target.value)}>
+            {SIDES.map(({ id, name }) => (
+              <optgroup key={id} label={name}>
+                {SHIELD_ROWS.filter(({ side }) => side === id).map((row) => (
+                  <option key={row.pin} value={row.pin}>{rowLabel(row)}</option>
+                ))}
+              </optgroup>
             ))}
-          </div>
-        ))}
-      </div>
-
-      <div className={s.board} aria-label="Sensor Shield">
-        <p className={s.boardTitle}>Sensor Shield V5 <span>S señal · V 5 V · G tierra</span></p>
-        <div className={s.cols}>
-          <div><p className={s.side}>Analógico</p>{rows("a")}</div>
-          <div><p className={s.side}>Digital</p>{rows("d")}</div>
+          </select>
+        </label>
+        <div className={s.rows}>
+          {SIDES.map(({ id, name }) => (
+            <div className={s.group} key={id} role="group" aria-label={name}>
+              <span>{name}</span>
+              <div>
+                {SHIELD_ROWS.filter(({ side }) => side === id).map((row) => (
+                  <button
+                    key={row.pin}
+                    type="button"
+                    className={`${buttons.button} ${s.pinButton}`}
+                    aria-label={rowLabel(row)}
+                    aria-pressed={row.pin === pin}
+                    onClick={() => setPin(row.pin)}
+                  >
+                    {row.pin}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
-        {sel.dest !== "shield" && <p className={s.offShield}>{sel.name} no va a la Shield: va a {DEST_LABEL[sel.dest]}.</p>}
-      </div>
+      </fieldset>
 
-      <article className={s.detail} aria-live="polite">
-        <h3>{sel.name}</h3>
-        <p className={s.where}>{sel.where}{sel.gpio ? ` · GPIO RP2040 ${sel.gpio}` : ""}</p>
-        <table className={s.table}>
-          <thead><tr><th>Pin del módulo</th><th>Va a</th></tr></thead>
-          <tbody>
-            {sel.wires.map((w) => (
-              <tr key={w.from + w.to}>
-                <td><i className={s.swatch} style={{ background: COLOR[w.color] }} />{w.from}</td>
-                <td>{w.to}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {sel.danger && <p className={s.danger}>{sel.danger}</p>}
-        {sel.note && <p className={s.note}>{sel.note}</p>}
-        {sel.diagram && <img className={s.diagram} src={img(sel.diagram)} alt={`Diagrama de conexión: ${sel.name}`} loading="lazy" />}
+      <article ref={detail} id="shield-pin-detail" className={s.detail} tabIndex={-1} aria-labelledby="selected-shield-pin">
+        <header className={s.head} aria-live="polite">
+          <span>{pin} · GPIO {row?.gpio}</span>
+          <h3 id="selected-shield-pin">{module?.name ?? (row?.reserved ? `Reservado · ${row.reserved}` : "Fila libre")}</h3>
+        </header>
+        {module && (
+          <>
+            <dl className={s.terminals}>
+              {SHIELD_TERMINALS.map((terminal) => (
+                <div key={terminal}>
+                  <dt>{TERMINALS[terminal]}</dt>
+                  <dd>{module.wires.find((wire) => wire.shield?.row === pin && wire.shield.terminal === terminal)?.from ?? "Sin conexión"}</dd>
+                </div>
+              ))}
+            </dl>
+            <PinoutDetail module={module} showDestination={false} />
+            {showComponentLink && <a className={`${buttons.button} ${s.componentLink}`} href={`#componentes/${module.id}`}>Ver ficha del componente</a>}
+          </>
+        )}
       </article>
+
+      <ShieldBoard module={module} usedRows={usedRows} onPickRow={pickFromBoard} />
     </div>
   );
 }
