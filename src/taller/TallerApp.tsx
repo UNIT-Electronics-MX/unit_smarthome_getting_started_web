@@ -115,6 +115,8 @@ export function TallerApp() {
           <a href="#codigo" aria-current={route.kind === "extra" && route.page === "codigo" ? "page" : undefined}>Código</a>
           <a href="#diagnostico" aria-current={route.kind === "extra" && route.page === "diagnostico" ? "page" : undefined}>Diagnóstico</a>
           <a href="#modelos" aria-current={route.kind === "extra" && route.page === "modelos" ? "page" : undefined}>Modelos 3D</a>
+          <a href={WIKI} target="_blank" rel="noopener noreferrer">Documentación</a>
+          <a href={SHOP} target="_blank" rel="noopener noreferrer">Comprar kit</a>
         </nav>
       </header>
 

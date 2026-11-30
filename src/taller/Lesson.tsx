@@ -45,6 +45,7 @@ export function Lesson({ step, manifest, onPart }: Props) {
     case "programa":
       return (
         <>
+          <p className={s.note}>Carga el firmware con el shield desmontado. El <a href="#paso/shield-3v3">paso 3</a> muestra cómo adaptarlo a 3.3 V antes de montarlo.</p>
           <p className={s.lead}>{FIRMWARE.intro}</p>
           <p className={s.note}>{FIRMWARE.buttons}</p>
           <div className={`${s.box} ${s.boxEsp}`}>
@@ -73,9 +74,36 @@ export function Lesson({ step, manifest, onPart }: Props) {
         </>
       );
 
+    case "shield-3v3":
+      return (
+        <>
+          <p className={s.lead}>Los GPIO de la DualMCU ONE usan lógica de 3.3 V. Antes de montar el Sensor Shield V5 hay que quitarle el pin de 5 V y puentearlo a 3V3.</p>
+          <p className={s.warn}>Hazlo con todo desconectado: sin USB y sin el eliminador de 12 V. Las señales de 5 V pueden dañar el ESP32 y el RP2040.</p>
+          <h3 className={s.h}>Quita el pin de 5 V</h3>
+          <ol className={s.numbered}>
+            <li>Retira el Shield de la DualMCU ONE si ya lo habías encajado.</li>
+            <li>Ubica el header POWER del Shield (Vin, GND, GND, 5V, 3V3, RESET). El pin 5V está junto al 3V3. Guíate por la serigrafía, porque puede cambiar según la revisión de la placa.</li>
+            <li>Corta ese pin por debajo, a ras de la placa del Shield. Así el Shield ya no toma los 5 V de la DualMCU ONE.</li>
+          </ol>
+          <h3 className={s.h}>Puentea a 3.3 V</h3>
+          <ol className={s.numbered}>
+            <li>Por arriba del Shield, suelda un cable corto del pad 5V al pin 3V3 de al lado.</li>
+            <li>Revisa que la soldadura no toque los pines vecinos.</li>
+          </ol>
+          <h3 className={s.h}>Comprueba con el multímetro</h3>
+          <ol className={s.numbered}>
+            <li>En modo continuidad, el pad puenteado debe sonar contra 3V3.</li>
+            <li>El pad no debe tener continuidad con el pin de 5 V de la DualMCU ONE ni con G.</li>
+          </ol>
+          <p className={s.note}>Con el puente, la fila V (pines rojos) y la bornera 5V del Shield quedan en 3.3 V. No conectes una fuente de 5 V a esa bornera; los periféricos que necesiten 5 V van con alimentación separada.</p>
+          <Chips ids={["shield", "dualmcu"]} onPart={onPart} />
+        </>
+      );
+
     case "servo":
       return (
         <>
+          <p className={s.note}>Usa el Shield ya adaptado a 3.3 V del <a href="#paso/shield-3v3">paso anterior</a>.</p>
           <p className={s.lead}>{SERVO.intro}</p>
           <ol className={s.numbered}>{SERVO.steps.map((item) => <li key={item}>{item}</li>)}</ol>
           <p className={s.warn}>{SERVO.fail}</p>

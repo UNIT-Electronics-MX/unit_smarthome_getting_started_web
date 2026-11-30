@@ -39,6 +39,15 @@ export const STEPS: Step[] = [
   { id: "piezas", phase: "Prepara", title: "Reúne las piezas", stage: { kind: "parts" } },
   { id: "programa", phase: "Prepara", title: "Carga el programa", stage: { kind: "board" } },
   {
+    id: "shield-3v3", phase: "Prepara", title: "Adapta el Shield a 3.3 V",
+    stage: {
+      kind: "reference",
+      images: [
+        { src: img("armado/shield-3v3.svg"), caption: "Corta el pin 5V del header POWER y puentea su pad al pin 3V3. La fila V queda en 3.3 V y aislada de los 5 V de la DualMCU ONE." },
+      ],
+    },
+  },
+  {
     id: "servo", phase: "Prepara", title: "Monta el Shield y centra el servo",
     stage: {
       kind: "reference",

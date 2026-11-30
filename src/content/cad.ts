@@ -9,9 +9,11 @@ export const CAD_MODELS = [
   { id: "rfid", label: "Lector RFID RC522", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
   { id: "tarjeta", label: "Tarjeta RFID", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
   { id: "llavero", label: "Llavero RFID", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
+  // Sin STEP oficial: shield.glb es un modelo aproximado generado con tools/build-shield-glb.mjs.
+  { id: "shield", label: "Sensor Shield V5.0", source: "https://uelectronics.com/producto/sensor-shield-v5-0-para-arduino-uno-r3/", sourceLabel: "Ficha UNIT Electronics", back: "#pines", noStep: true },
 ] as const;
 
-export type CadModel = (typeof CAD_MODELS)[number] & { sourceLabel?: string };
+export type CadModel = (typeof CAD_MODELS)[number] & { sourceLabel?: string; noStep?: boolean };
 export type CadId = CadModel["id"];
 export const COMPONENT_CAD: Partial<Record<ModuleId, CadId>> = {
   oled: "oled", motor: "mx1508", rfid: "rfid", pca: "pca9685",

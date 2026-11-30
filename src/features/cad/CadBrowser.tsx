@@ -1,8 +1,7 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import {
-  CAD_MODELS, SHIELD_COMMUNITY_MODEL, SHIELD_PINOUT, SHIELD_REFERENCE, cadPreview, cadUrl, type CadId, type CadModel,
+  CAD_MODELS, SHIELD_COMMUNITY_MODEL, SHIELD_PINOUT, cadPreview, cadUrl, type CadId, type CadModel,
 } from "@/content/cad";
-import { img } from "@/content/kit";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
 import s from "./CadBrowser.module.css";
@@ -20,6 +19,7 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
   const topOrbit = `${front}deg 1deg auto`;
   const [engine, setEngine] = useState<"loading" | "ready" | "error">("loading");
   const [model, setModel] = useState<"loading" | "ready" | "error">("loading");
+  const [dark, setDark] = useState(false);
   const ref = useRef<ViewerElement>(null);
 
   useEffect(() => {
@@ -64,9 +64,10 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
         <div className={s.controls} aria-label="Vistas del modelo">
           <button type="button" className={buttons.button} onClick={() => setView(startOrbit)} disabled={!ready}>Vista inicial</button>
           <button type="button" className={buttons.button} onClick={() => setView(topOrbit)} disabled={!ready}>Vista superior</button>
+          <button type="button" className={buttons.button} aria-pressed={dark} onClick={() => setDark((value) => !value)}>{dark ? "Fondo claro" : "Fondo oscuro"}</button>
         </div>
       </div>
-      <div className={s.stage}>
+      <div className={s.stage} data-dark={dark || undefined}>
         {engine === "ready" && !failed && createElement("model-viewer", {
           ref,
           className: s.viewer,
@@ -98,10 +99,13 @@ function CadModelPanel({ model, inDialog = false }: { model: CadModel; inDialog?
     <div className={s.panel}>
       <Model key={model.id} id={model.id} label={model.label} showTitle={!inDialog} />
       <div className={s.links}>
-        <a className={`${buttons.button} ${buttons.primary}`} href={cadUrl(`${model.id}-step.zip`)} download>Descargar STEP (.zip)</a>
+        {!model.noStep && <a className={`${buttons.button} ${buttons.primary}`} href={cadUrl(`${model.id}-step.zip`)} download>Descargar STEP (.zip)</a>}
         <a className={buttons.button} href={model.source} target={inDialog ? "_blank" : undefined} rel={inDialog ? "noreferrer" : undefined}>{model.sourceLabel ?? "Fuente del modelo"}</a>
+        {model.id === "shield" && <a className={buttons.button} href={SHIELD_PINOUT}>Pinout oficial</a>}
+        {model.id === "shield" && <a className={buttons.button} href={SHIELD_COMMUNITY_MODEL}>STEP comunitario en GrabCAD</a>}
         {!inDialog && <a className={buttons.button} href={model.back}>{model.back === "#pines" ? "Mapa de pines" : "Volver a la ficha"}</a>}
       </div>
+      {model.id === "shield" && <p className={s.help}>Modelo aproximado hecho con las medidas de la ficha (54 × 58 mm). No hay STEP oficial; el de GrabCAD también es aproximado. Contrasta las medidas con tu placa antes de diseñar un soporte.</p>}
     </div>
   );
 }
@@ -126,7 +130,6 @@ export function CadModelButton({ model, label }: { model: CadModel; label?: stri
 }
 
 export function CadBrowser({ modelId }: { modelId?: string }) {
-  const shield = modelId === "shield";
   const model = CAD_MODELS.find((entry) => entry.id === modelId) ?? CAD_MODELS[0];
 
   return (
@@ -134,42 +137,22 @@ export function CadBrowser({ modelId }: { modelId?: string }) {
       <label className={s.picker}>
         <span>Pieza</span>
         <span className={s.select}>
-          <select value={shield ? "shield" : model.id} onChange={(event) => {
+          <select value={model.id} onChange={(event) => {
             window.location.hash = `modelos/${event.target.value}`;
           }}>
             {CAD_MODELS.map((entry) => <option key={entry.id} value={entry.id}>{entry.label}</option>)}
-            <option value="shield">Sensor Shield V5.0</option>
           </select>
         </span>
       </label>
       <nav className={s.library} aria-label="Piezas con modelo 3D">
         {CAD_MODELS.map((entry) => (
-          <a key={entry.id} href={`#modelos/${entry.id}`} aria-current={!shield && entry.id === model.id ? "true" : undefined}>
+          <a key={entry.id} href={`#modelos/${entry.id}`} aria-current={entry.id === model.id ? "true" : undefined}>
             <img src={cadPreview(entry.id)} alt="" width="56" height="44" />
             <span>{entry.label}</span>
           </a>
         ))}
-        <a href="#modelos/shield" aria-current={shield ? "true" : undefined}>
-          <img src={img("componentes/shield.webp")} alt="" width="56" height="44" />
-          <span>Sensor Shield V5.0</span>
-        </a>
       </nav>
-
-      {shield ? (
-        <div className={s.reference}>
-          <img src={img("componentes/shield.webp")} alt="Sensor Shield V5.0 para Arduino UNO R3" width="640" height="640" />
-          <div>
-            <h2>Sensor Shield V5.0 · AR5150</h2>
-            <p>La ficha de UNIT publica el pinout y las dimensiones. El STEP de Tijani Jouini en GrabCAD es un modelo aproximado. Contrasta sus medidas con tu placa antes de diseñar un soporte.</p>
-            <div className={s.links}>
-              <a className={buttons.button} href={SHIELD_REFERENCE}>Ficha UNIT Electronics</a>
-              <a className={buttons.button} href={SHIELD_PINOUT}>Pinout oficial</a>
-              <a className={buttons.button} href={SHIELD_COMMUNITY_MODEL}>STEP comunitario en GrabCAD</a>
-              <a className={buttons.button} href="#pines">Mapa de pines del kit</a>
-            </div>
-          </div>
-        </div>
-      ) : <CadModelPanel model={model} />}
+      <CadModelPanel model={model} />
     </div>
   );
 }

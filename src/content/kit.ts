@@ -91,7 +91,7 @@ export const SERVO = {
     "Desconecta el USB y el eliminador. Conecta el puerto Qwiic del RP2040 a cualquier puerto del Hub I2C.",
     "Alinea los pines del Sensor Shield V5 con los conectores de la DualMCU ONE y encájalo con presión pareja. Deja el cable Qwiic instalado por debajo.",
     "Conecta el PCA9685 al Hub con un cable Qwiic a Dupont. Usa 3V3 del Hub para VCC del PCA9685 y empareja GND, SDA y SCL por nombre.",
-    "Conecta V (5 V verificados) y G del Shield a V+ y GND de la bornera del PCA9685, respectivamente.",
+    "Conecta una alimentación separada de 5 V a V+ de la bornera del PCA9685. Une su GND con G de la DualMCU ONE.",
     "Conecta el servo al canal 0 del PCA9685: café a GND, rojo a V+ y naranja a PWM.",
     "Conecta el eliminador. El servo hace un movimiento corto y se queda quieto: esa es la puerta cerrada.",
     "Desenchufa el eliminador y retira el cable del servo sin girar el eje. Conserva su posición para montar el brazo con la puerta cerrada.",
@@ -171,12 +171,12 @@ export const MODULES: ModuleInfo[] = [
   { id: "aht", name: "Sensor AHT10", dest: "hub", summary: "Mide temperatura y humedad ambiental a través del bus I2C.", test: "Sujétalo cerca sin tocar el sensor y verifica que temperatura y humedad se actualicen.", where: "Hub I2C, cualquier puerto",
     wires: [{ from: "GND", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "SDA", to: "Hub · SDA", gpio: 4 }], diagram: "hub.png" },
   { id: "pca", name: "PCA9685", dest: "hub", summary: "Distribuye señales PWM para el servo y el control del motor.", test: "Confirma que el servo se centre; eso valida I2C, VCC y la alimentación V+.", where: "Hub I2C + bornera V+ desde la Shield",
-    wires: [{ from: "GND del cabezal", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SDA", to: "Hub · SDA", gpio: 4 }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "V+ de la bornera", to: "Shield · V (verifica 5 V)" }, { from: "GND de la bornera", to: "Shield · G" }, { from: "CH0 · PWM / V+ / GND", to: "Servo SG90" }, { from: "CH1 y CH2 · PWM", to: "MX1508 · IN1 e IN2" }],
+    wires: [{ from: "GND del cabezal", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SDA", to: "Hub · SDA", gpio: 4 }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "V+ de la bornera", to: "Alimentación separada de 5 V" }, { from: "GND de la bornera", to: "Shield · G" }, { from: "CH0 · PWM / V+ / GND", to: "Servo SG90" }, { from: "CH1 y CH2 · PWM", to: "MX1508 · IN1 e IN2" }],
     note: "VCC alimenta la lógica desde el Hub. V+ alimenta el servo desde la Shield.", diagram: "hub.png" },
   { id: "servo", name: "Servo SG90", dest: "pca", summary: "Abre y cierra la puerta principal de la maqueta.", test: "Enciende antes de montar el brazo: debe moverse una vez hasta la posición central.", where: "PCA9685 canal 0",
     wires: [{ from: "Naranja (señal)", to: "PCA9685 · CH0 PWM" }, { from: "Rojo (alimentación)", to: "PCA9685 · CH0 V+" }, { from: "Café (tierra)", to: "PCA9685 · CH0 GND" }], diagram: "servo.png" },
   { id: "motor", name: "Puente H MX1508 + motor DC", dest: "hbridge", summary: "Controla el ventilador y permite variar el sentido o la velocidad.", test: "Activa el ventilador desde el menú; debe girar libremente y detenerse sin calentarse.", where: "PCA9685 canales 1 y 2 → puente H → motor",
-    wires: [{ from: "IN1", to: "PCA9685 · CH1 PWM" }, { from: "IN2", to: "PCA9685 · CH2 PWM" }, { from: "+", to: "Shield · V (alimentación del motor)" }, { from: "−", to: "Shield · G (tierra común)" }, { from: "MOTOR A (par de salida)", to: "Los dos cables del motor" }, { from: "IN3, IN4 y MOTOR B", to: "Sin conexión" }],
+    wires: [{ from: "IN1", to: "PCA9685 · CH1 PWM" }, { from: "IN2", to: "PCA9685 · CH2 PWM" }, { from: "+", to: "Alimentación separada del motor" }, { from: "−", to: "Shield · G (tierra común)" }, { from: "MOTOR A (par de salida)", to: "Los dos cables del motor" }, { from: "IN3, IN4 y MOTOR B", to: "Sin conexión" }],
     danger: "Conecta el motor solo a las salidas MOTOR A del puente H y verifica la polaridad de su alimentación." },
 ];
 
