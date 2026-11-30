@@ -15,3 +15,13 @@
   padding: 5px 9px; border: 1px solid #4b5b70; border-radius: 6px; background: #1f2937; color: #e2e8f0;
   text-align: center; font-size: .875rem;
 }
+.stage:fullscreen { border-radius: 0; }
+.fullscreen {
+  position: absolute; inset-block-start: 10px; inset-inline-end: 10px; z-index: 2;
+  display: inline-flex; align-items: center; gap: 6px; min-block-size: 34px; padding: 6px 10px;
+  border: 1px solid #4b5b70; border-radius: 8px; background: rgb(31 41 55 / .85); color: #e2e8f0;
+  font: 600 .8125rem/1 var(--font-body, system-ui); cursor: pointer;
+}
+.fullscreen:hover, .fullscreen:focus-visible { background: #111827; border-color: #93a4b8; }
+.fullscreen svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 640px) { .fullscreen span { display: none; } }

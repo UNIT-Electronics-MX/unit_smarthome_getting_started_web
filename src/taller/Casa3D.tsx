@@ -2,6 +2,7 @@ import { createElement, useEffect, useRef, useState } from "react";
 import { CASA_HIDDEN, casaMatches, casaSegment, casaStepOf } from "@/content/casa";
 import { cadUrl } from "@/content/cad";
 import s from "./Casa3D.module.css";
+import { FullscreenButton } from "./Fullscreen";
 
 // model-viewer no expone visibilidad ni cajas por nodo; usamos su escena de three.js interna.
 // Probado con @google/model-viewer 4.4.0 (versión fija en package.json). Si cambia, se muestra la casa completa.
@@ -140,7 +141,7 @@ function glow(mesh: ThreeObject, color: string | undefined) {
       copy.depthWrite = false;
     } else {
       copy.emissive?.set(color);
-      copy.emissiveIntensity = color === FOCUS_GLOW ? 0.45 : 0.18;
+      copy.emissiveIntensity = color === FOCUS_GLOW ? 0.28 : 0.18;
     }
     return copy;
   });
@@ -157,12 +158,13 @@ export function Casa3D({ assembled, current, focus = [], back, label }: {
   label: string;
 }) {
   const ref = useRef<HTMLElement>(null);
+  const stageRef = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<"loading" | "ready" | "error">("loading");
   const [model, setModel] = useState<"loading" | "ready" | "error">("loading");
   const [partial, setPartial] = useState(true);
   const [target, setTarget] = useState<{ center: number[]; size: number; theta?: number }>();
   const theta = target?.theta ?? (back ? 215 : 35);
-  const orbit = target ? `${theta}deg 55deg ${Math.min(Math.max(target.size * 3.5, 0.17), 0.45).toFixed(3)}m` : `${theta}deg 55deg auto`;
+  const orbit = target ? `${theta}deg 55deg ${Math.min(Math.max(target.size * 2.6, 0.17), 0.36).toFixed(3)}m` : `${theta}deg 55deg auto`;
   const cameraTarget = target ? target.center.map((v) => `${v.toFixed(4)}m`).join(" ") : "auto auto auto";
 
   useEffect(() => {
@@ -212,7 +214,8 @@ export function Casa3D({ assembled, current, focus = [], back, label }: {
   }, [model, stepsKey, current, focusKey]);
 
   return (
-    <div className={s.stage}>
+    <div ref={stageRef} className={s.stage}>
+      <FullscreenButton target={stageRef} />
       {engine === "ready" && createElement("model-viewer", {
         ref,
         className: s.viewer,

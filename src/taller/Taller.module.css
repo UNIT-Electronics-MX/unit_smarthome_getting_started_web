@@ -84,6 +84,10 @@
 .viewSwitch { display: inline-flex; gap: 4px; padding: 2px; border: 1px solid var(--tile-border); border-radius: 10px; }
 .viewSwitch .tool { min-block-size: 32px; }
 .viewSwitch .tool[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
+/* Pestañas 3D / vista original de los primeros pasos: llenan el escenario. */
+.tabsFill { align-self: stretch; justify-self: stretch; inline-size: 100%; block-size: 100%; }
+.tabBody { position: relative; overflow: auto; }
+.tabBody > svg { inline-size: 100%; block-size: 100%; }
 .modelCanvas { display: grid; min-block-size: 0; background: var(--tile); }
 .modelHint { margin: 0; padding: 7px 10px; color: var(--muted); font-size: .875rem; }
 [data-stage="shield"] .stage { place-items: stretch; }

@@ -1,13 +1,15 @@
 // Genera public/modelos/shield.glb: modelo aproximado del Sensor Shield V5.0 (AR5150).
 // No hay STEP oficial; la geometría sigue la ficha de UNIT (54 × 58 mm) y el pinout publicado.
-// Uso: node tools/build-shield-glb.mjs
+// Uso: node tools/build-shield-glb.mjs          → shield.glb
+//      node tools/build-shield-glb.mjs --3v3    → shield-3v3.glb (pin 5V cortado y puente a 3V3, paso 3 del taller)
 import { mkdir } from "node:fs/promises";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Document, NodeIO } from "@gltf-transform/core";
 
 const project = fileURLToPath(new URL("../", import.meta.url));
-const out = resolve(project, "public/modelos/shield.glb");
+const MOD = process.argv.includes("--3v3");
+const out = resolve(project, `public/modelos/${MOD ? "shield-3v3" : "shield"}.glb`);
 
 // Coordenadas de diseño en "px" (8 px = 1 mm), mismas que el SVG del paso 3.
 const MM = 1 / 8;
@@ -29,6 +31,8 @@ const MATERIALS = {
   button: { color: "#d9d9d9", rough: 0.6 },
   buttonCap: { color: "#d8342c", rough: 0.4 },
   led: { color: "#fafafa", rough: 0.3 },
+  jumper: { color: "#1fb36b", rough: 0.45 },
+  cut: { color: "#e5372c", rough: 0.5 },
 };
 
 /** Caja en mm: x/z son esquina en px de diseño, w/d tamaño en px, y0/h en mm. */
@@ -60,14 +64,14 @@ box("pcb", 40, 40, 364, 18, 0, PCB);
 box("pcb", 118, 486, 354, 18, 0, PCB);
 
 /** Header hembra con pines macho por debajo, como los que encajan en la DualMCU ONE. */
-function female(x, z, n, horiz = false, pitch = 20, legs = true) {
+function female(x, z, n, horiz = false, pitch = 20, legs = true, noLeg = -1) {
   const [w, d] = horiz ? [n * pitch, 16] : [16, n * pitch];
   box("black", x, z, w, d, PCB, 8.5);
   for (let i = 0; i < n; i++) {
     const cx = horiz ? x + pitch / 2 + i * pitch : x + 8;
     const cz = horiz ? z + 8 : z + pitch / 2 + i * pitch;
     centered("hole", cx, cz, 7, PCB + 8.5, 0.05);
-    if (legs) centered("gold", cx, cz, 5, -6, 6);
+    if (legs && i !== noLeg) centered("gold", cx, cz, 5, -6, 6);
   }
 }
 /** Pin macho con su base de plástico de color. */
@@ -78,7 +82,19 @@ function male(cx, cz, plastic) {
 
 // Headers de la orilla (van a la DualMCU ONE).
 female(42, 82, 8); female(42, 252, 10);
-female(448, 100, 6); female(448, 236, 8);
+// Header POWER: Vin, GND, GND, 5V, 3V3, RESET, EX/A7, EX/A6 (el 5V es el índice 3).
+female(448, 100, 6); female(448, 236, 8, false, 20, true, MOD ? 3 : -1);
+if (MOD) {
+  const [z5, z3] = [236 + 10 + 3 * 20, 236 + 10 + 4 * 20];
+  // Corte: el pin 5V ya no baja a la DualMCU ONE; queda un muñón y una marca roja bajo la placa.
+  centered("gold", 456, z5, 5, -1, 1);
+  centered("cut", 456, z5, 14, -1.3, 0.3);
+  // Puente por arriba del Shield, del 5V al 3V3, pegado al costado del header.
+  const top = PCB + 8.5;
+  box("jumper", 466, z5 - 3, 6, 6, PCB, top + 2 - PCB);
+  box("jumper", 466, z3 - 3, 6, 6, PCB, top + 2 - PCB);
+  box("jumper", 466, z5 - 3, 6, z3 - z5 + 6, top + 2, 1.4);
+}
 // Bluetooth y APC220 (sin patas hacia abajo).
 female(234, 44, 6, true, 20, false); female(234, 80, 6, true, 20, false);
 

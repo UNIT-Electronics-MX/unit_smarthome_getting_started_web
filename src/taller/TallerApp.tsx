@@ -3,12 +3,15 @@ import { DELICATE, REPO, SHOP, TROUBLE, WIKI, img, type ModuleId } from "@/conte
 import { loadManifest, type FirmwareManifest } from "@/features/flasher/manifest";
 import { CadBrowser } from "@/features/cad/CadBrowser";
 import { FirmwareSources } from "@/features/source/SourceCode";
+import { CASA_ALL_STEPS, CASA_PART_NODES } from "@/content/casa";
 import { AssemblyStage } from "./AssemblyStage";
+import { Casa3D } from "./Casa3D";
 import { ConnectionStage } from "./ConnectionStage";
 import { Lesson } from "./Lesson";
 import { PartView, isPartId } from "./PartView";
 import { BoardStage, PartsStage, ReferenceStage } from "./Stages";
 import { PART_INFO, STEPS, stepIndex, type PartId, type Phase } from "./steps";
+import { StageTabs, Viewer3D } from "./Viewer3D";
 import s from "./Taller.module.css";
 
 type Extra = "codigo" | "diagnostico" | "modelos";
@@ -33,6 +36,9 @@ function readRoute(): Route {
   if (head === "armado" && a) return { kind: "step", step: STEPS[stepIndex(`armado-${a}`)]!.id };
   return { kind: "step", step: LEGACY[head] ?? "piezas" };
 }
+
+/** Placas que se conectan en el paso del servo, resaltadas en la pared Q. */
+const SERVO_FOCUS = (["dualmcu", "shield", "hub", "pca"] as const).flatMap((id) => CASA_PART_NODES[id] ?? []);
 
 const go = (hash: string) => { window.location.hash = hash; };
 const stepHash = (id: string, part?: PartId) => `#paso/${id}${part ? `/${part}` : ""}`;
@@ -95,9 +101,33 @@ export function TallerApp() {
   const showReference = stage.kind === "reference" || stage.kind === "house";
   let stageView: ReactNode;
   switch (stage.kind) {
-    case "parts": stageView = <PartsStage onPick={openPart} />; break;
-    case "board": stageView = <BoardStage />; break;
-    case "reference": stageView = <ReferenceStage key={stepId} images={stage.images} />; break;
+    case "parts": stageView = (
+      <StageTabs key={stepId} tabs={[
+        { id: "banco", label: "Piezas", content: <PartsStage onPick={openPart} /> },
+        {
+          id: "casa", label: "Casa 3D",
+          hint: part ? `En azul, ${PART_INFO[part].name} en la casa terminada.` : "Así queda la casa terminada. Toca una pieza en «Piezas» para ubicarla aquí.",
+          content: <Casa3D assembled={CASA_ALL_STEPS} focus={part ? CASA_PART_NODES[part] ?? [] : []} label="Casa terminada en 3D" />,
+        },
+      ]} />
+    ); break;
+    case "board": stageView = (
+      <StageTabs key={stepId} tabs={[
+        { id: "botones", label: "Botones y puertos", content: <BoardStage /> },
+        { id: "dualmcu", label: "DualMCU 3D", hint: "Gira la placa para ubicar el USB C, el jack de 12 V y los botones BOOT y RST.", content: <Viewer3D file="dualmcu.glb" label="DualMCU ONE en 3D" /> },
+      ]} />
+    ); break;
+    case "reference": stageView = step.id === "shield-3v3" ? (
+      <StageTabs key={stepId} tabs={[
+        { id: "modelo", label: "Shield 3D", hint: "En verde, el puente del 5V al 3V3. En rojo, bajo la placa, el pin 5V cortado.", content: <Viewer3D file="shield-3v3.glb" label="Sensor Shield V5 adaptado a 3.3 V" orbit="70deg 55deg auto" /> },
+        { id: "diagrama", label: "Diagrama", content: <ReferenceStage images={stage.images} /> },
+      ]} />
+    ) : step.id === "servo" ? (
+      <StageTabs key={stepId} tabs={[
+        { id: "casa", label: "Casa 3D", hint: "En azul, la DualMCU ONE, el Shield, el Hub I2C y el PCA9685 que conectas para centrar el servo.", content: <Casa3D assembled={[8]} focus={SERVO_FOCUS} label="Pared Q con las placas de control" /> },
+        { id: "renders", label: "Renders", content: <ReferenceStage images={stage.images} /> },
+      ]} />
+    ) : <ReferenceStage key={stepId} images={stage.images} />; break;
     case "shield": stageView = <ConnectionStage selected={wiring} onSelect={setWiring} onPart={openPart} />; break;
     case "house": stageView = <AssemblyStage key={stepId} stage={stage} title={step.title} focus={part} onPick={openPart} />; break;
   }
