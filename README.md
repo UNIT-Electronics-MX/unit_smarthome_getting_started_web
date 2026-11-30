@@ -44,6 +44,17 @@ node tools/convert-cad.mjs oled mx1508 hub rfid tarjeta llavero
 
 El STEP de la DualMCU ocupa unos 79 MB. Open CASCADE nativo también conserva mejor los materiales del MX1508 y el RC522. Usa `UNIT_OCCT_DRAW=/ruta/a/DRAWEXE node tools/convert-cad.mjs dualmcu mx1508 rfid` para esas piezas. La compilación web usa los archivos ya convertidos.
 
+### Casa completa (`casa.glb`)
+
+`bk/Ensamble.step` (unos 95 MB) es demasiado grande para la versión WebAssembly de OCCT, así que se convierte con OCCT nativo desde Python. El GLB conserva el árbol del ensamble y el taller lo usa en **Ver en 3D**: cada paso de armado muestra lo montado hasta ese paso y resalta en amarillo las piezas nuevas. Qué nodo va en cada paso se define en `src/content/casa.ts`.
+
+```bash
+python3 -m venv ~/.venvs/occt && ~/.venvs/occt/bin/pip install cadquery-ocp
+node tools/convert-assembly.mjs            # UNIT_SIMPLIFY=0.5 para más detalle (≈8 MB)
+```
+
+Si el ensamble cambia de estructura en Fusion, revisa que las rutas de `casa.ts` sigan existiendo. El Sensor Shield no tiene STEP: `node tools/build-shield-glb.mjs` genera su modelo aproximado.
+
 ## Pendiente de validar
 
 - Alimentación del RC522 (3.3 V) y jumper SEL de la Sensor Shield.

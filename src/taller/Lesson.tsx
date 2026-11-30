@@ -82,7 +82,7 @@ export function Lesson({ step, manifest, onPart }: Props) {
           <h3 className={s.h}>Quita el pin de 5 V</h3>
           <ol className={s.numbered}>
             <li>Retira el Shield de la DualMCU ONE si ya lo habías encajado.</li>
-            <li>Ubica el header POWER del Shield (Vin, GND, GND, 5V, 3V3, RESET). El pin 5V está junto al 3V3. Guíate por la serigrafía, porque puede cambiar según la revisión de la placa.</li>
+            <li>Ubica el header POWER del Shield (RESET, 3V3, 5V, GND, GND, Vin). El 3V3 va primero y el 5V justo después, igual que en la DualMCU ONE. Guíate por la serigrafía, porque puede cambiar según la revisión de la placa.</li>
             <li>Corta ese pin por debajo, a ras de la placa del Shield. Así el Shield ya no toma los 5 V de la DualMCU ONE.</li>
           </ol>
           <h3 className={s.h}>Puentea a 3.3 V</h3>

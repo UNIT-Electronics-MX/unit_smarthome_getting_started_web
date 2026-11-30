@@ -16,6 +16,8 @@
   color: var(--ink);
   font: inherit;
 }
+.views { display: inline-flex; gap: 6px; margin-inline-start: auto; }
+.views [aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
 .panes {
   display: grid;
   grid-template-columns: minmax(0, 1fr) clamp(230px, 35%, 335px);

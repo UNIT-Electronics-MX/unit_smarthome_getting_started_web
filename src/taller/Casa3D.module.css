@@ -1,0 +1,17 @@
+.stage {
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 260px;
+  overflow: hidden;
+  border-radius: 12px;
+  /* Azul pizarra: contrasta con el MDF claro y con las placas azules y negras. */
+  background: radial-gradient(ellipse at 50% 32%, #6b8099 0%, #3d4e63 52%, #1f2937 100%);
+}
+.viewer { display: block; inline-size: 100%; block-size: 100%; --progress-bar-color: var(--copper); }
+.status {
+  position: absolute; inset: auto 12px 10px; width: fit-content; max-inline-size: calc(100% - 24px); margin: auto;
+  padding: 5px 9px; border: 1px solid #4b5b70; border-radius: 6px; background: #1f2937; color: #e2e8f0;
+  text-align: center; font-size: .875rem;
+}

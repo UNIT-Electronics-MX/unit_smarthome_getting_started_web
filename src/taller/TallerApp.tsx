@@ -99,7 +99,7 @@ export function TallerApp() {
     case "board": stageView = <BoardStage />; break;
     case "reference": stageView = <ReferenceStage key={stepId} images={stage.images} />; break;
     case "shield": stageView = <ConnectionStage selected={wiring} onSelect={setWiring} onPart={openPart} />; break;
-    case "house": stageView = <AssemblyStage key={stepId} stage={stage} title={step.title} onPick={openPart} />; break;
+    case "house": stageView = <AssemblyStage key={stepId} stage={stage} title={step.title} focus={part} onPick={openPart} />; break;
   }
 
   return (

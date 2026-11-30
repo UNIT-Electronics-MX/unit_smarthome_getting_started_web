@@ -19,7 +19,7 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
   const topOrbit = `${front}deg 1deg auto`;
   const [engine, setEngine] = useState<"loading" | "ready" | "error">("loading");
   const [model, setModel] = useState<"loading" | "ready" | "error">("loading");
-  const [dark, setDark] = useState(false);
+  const [dark, setDark] = useState(id === "casa");
   const ref = useRef<ViewerElement>(null);
 
   useEffect(() => {
@@ -103,7 +103,7 @@ function CadModelPanel({ model, inDialog = false }: { model: CadModel; inDialog?
         <a className={buttons.button} href={model.source} target={inDialog ? "_blank" : undefined} rel={inDialog ? "noreferrer" : undefined}>{model.sourceLabel ?? "Fuente del modelo"}</a>
         {model.id === "shield" && <a className={buttons.button} href={SHIELD_PINOUT}>Pinout oficial</a>}
         {model.id === "shield" && <a className={buttons.button} href={SHIELD_COMMUNITY_MODEL}>STEP comunitario en GrabCAD</a>}
-        {!inDialog && <a className={buttons.button} href={model.back}>{model.back === "#pines" ? "Mapa de pines" : "Volver a la ficha"}</a>}
+        {!inDialog && <a className={buttons.button} href={model.back}>{model.back === "#pines" ? "Mapa de pines" : model.id === "casa" ? "Ver el armado por pasos" : "Volver a la ficha"}</a>}
       </div>
       {model.id === "shield" && <p className={s.help}>Modelo aproximado hecho con las medidas de la ficha (54 × 58 mm). No hay STEP oficial; el de GrabCAD también es aproximado. Contrasta las medidas con tu placa antes de diseñar un soporte.</p>}
     </div>

@@ -9,6 +9,8 @@ export const CAD_MODELS = [
   { id: "rfid", label: "Lector RFID RC522", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
   { id: "tarjeta", label: "Tarjeta RFID", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
   { id: "llavero", label: "Llavero RFID", source: "https://grabcad.com/library/modulo-sensor-rfid-rc522-rf-ic-1", back: "#componentes/rfid" },
+  // Casa completa desde bk/Ensamble.step con tools/convert-assembly.mjs. El STEP (95 MB) no se publica.
+  { id: "casa", label: "Casa completa", source: "https://uelectronics.com/producto/unit-kit-smart-home-diy-unit-electronics/", sourceLabel: "Ficha del kit", back: "#paso/armado-8", noStep: true },
   // Sin STEP oficial: shield.glb es un modelo aproximado generado con tools/build-shield-glb.mjs.
   { id: "shield", label: "Sensor Shield V5.0", source: "https://uelectronics.com/producto/sensor-shield-v5-0-para-arduino-uno-r3/", sourceLabel: "Ficha UNIT Electronics", back: "#pines", noStep: true },
 ] as const;

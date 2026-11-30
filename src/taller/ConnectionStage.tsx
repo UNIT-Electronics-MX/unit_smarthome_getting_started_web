@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CASA_ALL_STEPS, CASA_PART_NODES } from "@/content/casa";
 import { MODULES, moduleAtShieldRow, SHIELD_ROWS, type ModuleId } from "@/content/kit";
 import { partPhoto } from "@/content/partImages";
 import { PinoutDetail } from "@/features/pinmap/PinoutDetail";
@@ -6,6 +7,7 @@ import { ShieldBoard } from "@/features/pinmap/ShieldBoard";
 import { Wiring } from "@/features/pinmap/Wiring";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
+import { Casa3D } from "./Casa3D";
 import s from "./ConnectionStage.module.css";
 
 const DESTINATIONS = [
@@ -22,6 +24,7 @@ export function ConnectionStage({ selected, onSelect, onPart }: {
   onPart: (id: ModuleId) => void;
 }) {
   const [diagramOpen, setDiagramOpen] = useState(false);
+  const [view, setView] = useState<"casa" | "shield">("casa");
   const module = MODULES.find(({ id }) => id === selected)!;
   const photo = partPhoto(module.id);
   const motorPhoto = module.id === "motor" ? partPhoto("dcmotor") : undefined;
@@ -40,14 +43,20 @@ export function ConnectionStage({ selected, onSelect, onPart }: {
             </optgroup>
           ))}
         </select>
+        <span className={s.views} role="group" aria-label="Vista">
+          <button type="button" className={buttons.button} aria-pressed={view === "casa"} onClick={() => setView("casa")}>Casa 3D</button>
+          <button type="button" className={buttons.button} aria-pressed={view === "shield"} onClick={() => setView("shield")}>Mapa del Shield</button>
+        </span>
       </label>
 
       <div className={s.panes}>
         <div className={s.map}>
-          <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
-            const next = moduleAtShieldRow(row);
-            if (next) onSelect(next.id);
-          }} />
+          {view === "casa"
+            ? <Casa3D assembled={CASA_ALL_STEPS} focus={CASA_PART_NODES[module.id] ?? []} label={`Casa en 3D con ${module.name} resaltado`} />
+            : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
+                const next = moduleAtShieldRow(row);
+                if (next) onSelect(next.id);
+              }} />}
         </div>
         <aside className={s.module} aria-labelledby="review-module-name">
           <header className={s.moduleHead} aria-live="polite">
