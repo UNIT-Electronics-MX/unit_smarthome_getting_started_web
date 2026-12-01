@@ -1,44 +1,45 @@
 /*
- * Paleta del taller: papel crema, azul marino y amarillo.
- * Reasigna también los tokens que usan los componentes reutilizados (cableado, checklist, código),
- * así que todo queda en tema claro.
+ * Paleta del sitio: marca UNIT clara. Blanco, negro y naranja UNIT (#ff7900).
+ * Los nombres de token (--navy, --yellow…) se conservan por compatibilidad: --navy es el tono oscuro
+ * principal y --yellow el acento naranja. Reasigna también los tokens de los componentes reutilizados.
  */
 :root,
 :root[data-theme] {
   color-scheme: light;
 
-  --bg: #f6f3e8;
-  --card: #faf7ee;
-  --card-border: #e7e2d4;
-  --tile: #f9f6ec;
-  --tile-border: #e9e4d8;
-  --line: #ebe6da;
-  --warm-line: #d9d2bf;
-  --track: #e1dfd8;
-  --ink: #0e1932;
-  --ink-soft: #2b3346;
-  --muted: #5d6272;
-  --faint: #8a8d96;
-  --navy: #1e3a5c;
-  --navy-hi: #284a70;
-  --navy-deep: #13203a;
-  --green: #1f9a78;
-  --green-hi: #2fb38f;
-  --yellow: #fdd062;
-  --yellow-hi: #ffdd84;
-  --yellow-lo: #f6c047;
-  --yellow-ink: #2b2611;
+  --bg: #f3f4f6;
+  --card: #ffffff;
+  --card-border: #e5e7eb;
+  --tile: #f9fafb;
+  --tile-border: #e5e7eb;
+  --line: #eceef1;
+  --warm-line: #d6dae0;
+  --track: #e5e7eb;
+  --ink: #111827;
+  --ink-soft: #1f2937;
+  --muted: #5b6270;
+  --faint: #8b919c;
+  --navy: #111827;
+  --navy-hi: #1f2937;
+  --navy-deep: #0b0f17;
+  --green: #12805c;
+  --green-hi: #17a173;
+  --yellow: #ff7900;
+  --yellow-hi: #ff9433;
+  --yellow-lo: #e56a00;
+  --yellow-ink: #1a1206;
 
   /* Tokens del manual anterior, mapeados a la nueva paleta. */
-  --surface: #fffdf6;
+  --surface: #ffffff;
   --surface-quiet: var(--tile);
   --line-strong: var(--warm-line);
-  --copper: var(--navy);
-  --copper-strong: var(--navy-deep);
-  --copper-soft: #fff3cf;
+  --copper: #c25e00;
+  --copper-strong: #a34f00;
+  --copper-soft: #fff1e5;
   --on-accent: #fff;
-  --font-body: "Roboto Condensed", "Arial Narrow", Arial, sans-serif;
-  --focus-ring: 2px solid var(--navy);
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-head: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --focus-ring: 2px solid #ff7900;
 }
 
 body {

@@ -1,12 +1,12 @@
 .lead { margin: 0 0 12px; color: var(--ink-soft); }
-.h { margin: 18px 0 8px; font: 600 .78rem/1.2 "Roboto Condensed", sans-serif; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.h { margin: 18px 0 8px; font: 600 .78rem/1.2 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
 .h4 { margin: 12px 0 4px; font-size: .9rem; }
 .list { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; }
 .mono { font-family: var(--font-mono); font-size: .8rem; color: var(--ink-soft); }
 
 .rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: rule; }
 .rules li { counter-increment: rule; display: grid; grid-template-columns: 30px 1fr; column-gap: 10px; padding: 10px 12px; background: var(--tile); border: 1px solid var(--tile-border); border-radius: 12px; }
-.rules li::before { content: counter(rule); grid-row: span 2; display: grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 9px; background: var(--navy); color: #fff; font: 700 .95rem/1 "Oswald", sans-serif; }
+.rules li::before { content: counter(rule); grid-row: span 2; display: grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 9px; background: var(--navy); color: #fff; font: 700 .95rem/1 var(--font-head); }
 .rules strong { font-weight: 700; }
 .rules span { font-size: .9rem; color: var(--muted); }
 
@@ -16,7 +16,7 @@
 .numbered li::before, .steps li::before {
   content: counter(n); position: absolute; inset-inline-start: 0; inset-block-start: 0;
   display: grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%;
-  background: var(--navy); color: #fff; font: 700 .8rem/1 "Oswald", sans-serif;
+  background: var(--navy); color: #fff; font: 700 .8rem/1 var(--font-head);
 }
 .steps li::before { background: var(--tile); color: var(--navy); border: 1px solid var(--warm-line); }
 
@@ -24,13 +24,13 @@
 .box p { margin: 6px 0 10px; }
 .boxEsp { --accent: var(--green); }
 .boxRp { --accent: var(--yellow-lo); }
-.tag { display: inline-block; font: 600 .72rem/1 "Roboto Condensed", sans-serif; letter-spacing: .1em; text-transform: uppercase; color: var(--navy); background: #fff; border: 1px solid var(--warm-line); border-radius: 99px; padding: 5px 9px; }
+.tag { display: inline-block; font: 600 .72rem/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--navy); background: #fff; border: 1px solid var(--warm-line); border-radius: 99px; padding: 5px 9px; }
 
 .primary {
   display: inline-flex; align-items: center; gap: 8px; margin-block-start: 12px;
   padding: 10px 16px; border-radius: 12px; border: 0; cursor: pointer;
   background: var(--yellow); color: var(--yellow-ink); text-decoration: none;
-  font: 600 .95rem/1.1 "Oswald", sans-serif; letter-spacing: .03em;
+  font: 600 .95rem/1.1 var(--font-head); letter-spacing: .03em;
 }
 .primary:hover { background: var(--yellow-hi); }
 
@@ -38,9 +38,9 @@
   margin: 12px 0; padding: 10px 12px; border-radius: 12px; font-size: .9rem;
 }
 .warn { background: #fde8e4; color: #7a1f14; border: 1px solid #f3c2b9; }
-.note { background: #e7eef7; color: var(--navy-deep); border: 1px solid #cddbec; }
+.note { background: #f1f3f6; color: var(--navy-deep); border: 1px solid #dde1e7; }
 .note a, .check a { color: inherit; font-weight: 700; }
-.tip { background: #fff3cf; color: var(--yellow-ink); border: 1px solid #f3dc97; }
+.tip { background: #fff1e5; color: #6b3200; border: 1px solid #ffd2ad; }
 .check { background: #ddf3ea; color: #0f5a45; border: 1px solid #b6e2d0; }
 
 .hardware { margin-block: 12px; padding: 10px 12px; border-radius: 12px; background: var(--tile); border: 1px dashed var(--warm-line); }
@@ -52,9 +52,9 @@
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px;
-  background: #fff; border: 1px solid var(--warm-line); color: var(--ink-soft); cursor: pointer; font: 600 .82rem/1 "Roboto Condensed", sans-serif;
+  background: #fff; border: 1px solid var(--warm-line); color: var(--ink-soft); cursor: pointer; font: 600 .82rem/1 var(--font-body);
 }
-.chip:hover { border-color: var(--yellow-lo); background: #fffaf0; }
+.chip:hover { border-color: var(--yellow-lo); background: #fff7f0; }
 .chip span { color: var(--faint); }
 
 .assemblyHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-block-end: 9px; }
@@ -68,7 +68,7 @@
   display: grid; gap: 9px; min-inline-size: 0; margin-block: 14px 0; padding: 12px;
   border: 1px solid #bad9ca; border-radius: 12px; background: #eef6ef; color: var(--ink-soft);
 }
-.stepWiring h3 { margin: 0; font: 600 1.05rem/1.2 "Oswald", sans-serif; color: #195b4a; scroll-margin-block-start: 12px; }
+.stepWiring h3 { margin: 0; font: 600 1.05rem/1.2 var(--font-head); color: #195b4a; scroll-margin-block-start: 12px; }
 .moduleWiring { min-inline-size: 0; border: 1px solid #cadbd0; border-radius: 9px; background: #fff; }
 .moduleWiring summary {
   display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
@@ -82,10 +82,10 @@
 
 /* Ficha de pieza */
 .back { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 10px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--tile-border); background: var(--tile); color: var(--navy); font-weight: 600; cursor: pointer; }
-.back kbd { font: 600 .7rem/1 "Roboto Condensed", sans-serif; padding: 3px 6px; border: 1px solid var(--warm-line); border-block-end-width: 2px; border-radius: 5px; background: #fff; color: var(--muted); }
+.back kbd { font: 600 .7rem/1 var(--font-body); padding: 3px 6px; border: 1px solid var(--warm-line); border-block-end-width: 2px; border-radius: 5px; background: #fff; color: var(--muted); }
 .partHead { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-block: 10px 14px; }
 .partHead button { background: #fff; }
 .partHead img { inline-size: 100%; block-size: clamp(120px, 20vh, 200px); object-fit: contain; }
 .partArt { inline-size: 100%; block-size: auto; max-block-size: 180px; }
-.partName { margin: 14px 0 6px; font: 600 1.45rem/1.1 "Oswald", sans-serif; }
+.partName { margin: 14px 0 6px; font: 600 1.45rem/1.1 var(--font-head); }
 .where { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--warm-line); font-weight: 600; color: var(--navy); }

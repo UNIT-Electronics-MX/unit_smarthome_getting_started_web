@@ -45,7 +45,7 @@
 }
 .pictures { display: flex; justify-content: center; min-inline-size: 0; border-radius: 8px; background: #fff; }
 .pictures img { min-inline-size: 0; inline-size: 100%; block-size: 68px; object-fit: contain; }
-.moduleHead h3 { margin: 0 0 4px; color: var(--navy); font: 600 1.05rem/1.15 "Oswald", sans-serif; }
+.moduleHead h3 { margin: 0 0 4px; color: var(--navy); font: 600 1.05rem/1.15 var(--font-head); }
 .moduleHead p { margin: 0; color: var(--green); font-size: .9rem; line-height: 1.2; font-weight: 700; }
 .pins { min-block-size: 0; overflow: auto; padding: 10px; }
 .warning, .note { margin: 0 0 7px; padding: 7px 8px; border-radius: 7px; font-size: .875rem; line-height: 1.3; }

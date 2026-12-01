@@ -1,4 +1,4 @@
-.svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; font-family: "Oswald", sans-serif; }
+.svg { display: block; inline-size: 100%; block-size: 100%; overflow: visible; font-family: var(--font-head); }
 
 .face { stroke-width: 1px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 

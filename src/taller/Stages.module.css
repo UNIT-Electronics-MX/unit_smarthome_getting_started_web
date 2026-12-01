@@ -12,7 +12,7 @@
   background: var(--tile); border: 1px solid var(--tile-border); border-radius: 12px;
   cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s;
 }
-.tile:hover, .tile:focus-visible { transform: translateY(-2px); border-color: var(--yellow-lo); box-shadow: 0 6px 18px rgb(19 32 58 / .1); }
+.tile:hover, .tile:focus-visible { transform: translateY(-2px); border-color: var(--yellow-lo); box-shadow: 0 6px 18px rgb(17 24 39 / .1); }
 .tileImage {
   display: grid; place-items: center;
   inline-size: 100%; block-size: 92px; border-radius: 8px; background: #fff;
@@ -21,12 +21,12 @@
 .tileName { align-self: center; font: 600 .9rem/1.15 var(--font-body); color: var(--ink-soft); text-align: center; }
 .qty {
   position: absolute; inset-block-start: 10px; inset-inline-end: 10px;
-  font: 700 .72rem/1 "Oswald", sans-serif; color: var(--yellow-ink);
+  font: 700 .72rem/1 var(--font-head); color: var(--yellow-ink);
   background: var(--yellow); border-radius: 99px; padding: 4px 7px;
 }
 
-.marker { --marker: #31698a; }
-.marker[data-group="rp"] { --marker: #b57b11; }
+.marker { --marker: #374151; }
+.marker[data-group="rp"] { --marker: #c25e00; }
 .marker[data-group="esp"] { --marker: #13775f; }
 .marker path, .marker circle { fill: none; stroke: var(--marker); stroke-width: 2.6; }
 .marker circle { stroke: #fff; fill: var(--marker); fill-opacity: .5; }
