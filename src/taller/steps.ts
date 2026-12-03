@@ -27,13 +27,28 @@ export interface Step {
 }
 
 const CONNECTIONS: Step = { id: "conexiones", phase: "Revisa", title: "Revisa las conexiones", stage: { kind: "shield" } };
-const CONTROL_WALL = "8";
-// La pared Q se arma por separado. Tenerla lista permite cablear los demás módulos conforme se montan.
-const buildOrder = [
-  ...ASSEMBLY_STEPS.filter((assembly) => assembly.id === CONTROL_WALL),
-  ...ASSEMBLY_STEPS.filter((assembly) => assembly.id !== CONTROL_WALL),
+export const STARTER_MOUNT = {
+  wall: ASSEMBLY_STEPS.find(({ id }) => id === "8")!,
+  base: ASSEMBLY_STEPS[0],
+};
+
+const starterAssembly: AssemblyStep = {
+  ...STARTER_MOUNT.wall,
+  title: "Pared Q, base y servo",
+  modules: ["pca", "servo"],
+};
+const buildOrder = [starterAssembly, ...ASSEMBLY_STEPS.filter(({ id }) => id !== "8" && id !== "2")];
+const houseSteps = [Number(STARTER_MOUNT.base.id), ...buildOrder.map(({ id }) => Number(id))];
+
+function assemblyImages(assembly: AssemblyStep): StageImage[] {
+  return assembly.views.map((caption, i) => ({ src: img(`armado/${assembly.id}-${i + 1}.webp`), caption }));
+}
+
+const starterImages = [
+  ...assemblyImages(STARTER_MOUNT.wall),
+  { src: img("armado/servo.webp"), caption: "Conexión de prueba para centrar el SG90 por CH0. Con el Shield adaptado, VCC y V+ del PCA9685 reciben 3.3 V." },
+  ...assemblyImages(STARTER_MOUNT.base),
 ];
-const houseSteps = buildOrder.map((assembly) => Number(assembly.id));
 
 export const STEPS: Step[] = [
   { id: "piezas", phase: "Prepara", title: "Reúne las piezas", stage: { kind: "parts" } },
@@ -47,23 +62,13 @@ export const STEPS: Step[] = [
       ],
     },
   },
-  {
-    id: "servo", phase: "Prepara", title: "Monta el Shield y centra el servo",
-    stage: {
-      kind: "reference",
-      images: [
-        { src: img("armado/8-4.webp"), caption: "Así encaja el Sensor Shield V5 sobre la DualMCU ONE. El cable Qwiic sale hacia el Hub I2C." },
-        { src: img("armado/servo.webp"), caption: "Conexiones para centrar el servo. El diagrama separa el Shield para que se vean los cables." },
-      ],
-    },
-  },
   ...buildOrder.flatMap((assembly, i): Step[] => {
     const n = Number(assembly.id);
     const closing = i === buildOrder.length - 1;
-    const images = assembly.views.map((caption, i) => ({ src: img(`armado/${assembly.id}-${i + 1}.webp`), caption }));
+    const images = i === 0 ? starterImages : assemblyImages(assembly);
     const step: Step = {
       id: `armado-${assembly.id}`, phase: closing ? "Revisa" : "Arma y conecta", title: assembly.title, assembly,
-      stage: { kind: "house", assembled: houseSteps.slice(0, i + 1), view: STEP_VIEW[n] ?? "front", images },
+      stage: { kind: "house", assembled: houseSteps.slice(0, i + 2), view: STEP_VIEW[n] ?? "front", images },
     };
     return closing ? [CONNECTIONS, step] : [step];
   }),
@@ -71,12 +76,15 @@ export const STEPS: Step[] = [
     id: "enciende", phase: "Revisa", title: "Enciende y prueba",
     stage: {
       kind: "house", assembled: houseSteps, view: "front", lit: true,
-      images: [{ src: img("foto_casa.jpg"), caption: "Kit Smart Home con las dos plantas y el panel trasero en su sitio." }],
+      images: [{ src: img("foto_casa.jpg"), caption: "Foto del kit original con las dos plantas y el panel trasero en su sitio." }],
     },
   },
 ];
 
-export const stepIndex = (id: string | undefined) => Math.max(0, STEPS.findIndex((step) => step.id === id));
+export const stepIndex = (id: string | undefined) => {
+  const current = id === "servo" || id === "armado-2" ? "armado-8" : id;
+  return Math.max(0, STEPS.findIndex((step) => step.id === current));
+};
 
 /** Piezas que se pueden inspeccionar: los módulos del kit y las placas de control. */
 export type PartId = ModuleId | "dualmcu" | "shield" | "hub";
@@ -121,8 +129,7 @@ const BOARDS: Record<"dualmcu" | "shield" | "hub", Omit<PartInfo, "id" | "art" |
 };
 
 function mountStep(id: ModuleId) {
-  if (id === "servo") return "servo";
-  const found = ASSEMBLY_STEPS.find((step) => step.modules?.includes(id));
+  const found = buildOrder.find((step) => step.modules?.includes(id));
   return found ? `armado-${found.id}` : "conexiones";
 }
 
@@ -138,5 +145,5 @@ export const PART_INFO: Record<PartId, PartInfo> = {
 export const BENCH: PartId[] = [
   "dualmcu", "shield", "hub", "pca", "servo", "motor",
   "oled", "aht", "rfid", "enc", "buzzer", "flame",
-  "pir", "touch", "rain", "ir", "ldr", "neo",
+  "touch", "rain", "ldr", "neo",
 ];

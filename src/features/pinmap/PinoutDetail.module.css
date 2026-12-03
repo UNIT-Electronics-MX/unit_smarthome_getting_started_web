@@ -7,3 +7,21 @@
 @container (min-width: 650px) {
   .layout:not([data-chain]) { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); }
 }
+
+.pcaInputs { display: grid; gap: 12px; }
+.inputTable { inline-size: 100%; border-collapse: collapse; table-layout: fixed; }
+.inputTable caption {
+  padding: 8px 10px;
+  border-radius: 8px 8px 0 0;
+  background: var(--surface-quiet);
+  color: var(--ink);
+  font-weight: 700;
+  text-align: start;
+}
+.inputTable th, .inputTable td {
+  padding: 5px 10px;
+  border-block-end: 1px solid var(--line);
+  text-align: start;
+}
+.inputTable th { color: var(--muted); font-size: .875rem; }
+.inputTable td:last-child { font-weight: 700; }

@@ -3,7 +3,8 @@
  * Los nombres de token (--navy, --yellow…) se conservan por compatibilidad: --navy es el tono oscuro
  * principal y --yellow el acento naranja. Reasigna también los tokens de los componentes reutilizados.
  */
-:root,
+/* :not([data-theme]) anula el modo oscuro automático de tokens.css, que dejaba texto oscuro sobre fondo oscuro. */
+:root:not([data-theme]),
 :root[data-theme] {
   color-scheme: light;
 

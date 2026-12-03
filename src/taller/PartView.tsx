@@ -2,6 +2,7 @@ import { CAD_MODELS, COMPONENT_CAD } from "@/content/cad";
 import { img } from "@/content/kit";
 import { partImage, partPhoto } from "@/content/partImages";
 import { CadModelButton } from "@/features/cad/CadBrowser";
+import { PcaInputWiring } from "@/features/pinmap/PinoutDetail";
 import { WiringDiagram } from "@/features/pinmap/WiringDiagram";
 import { ExpandableImage } from "@/ui/ExpandableImage";
 import { Board, BOARD_H, BOARD_W } from "./Board";
@@ -37,7 +38,7 @@ export function PartView({ id, currentStep, onBack, onGo }: { id: PartId; curren
       {module && (
         <>
           <h3 className={s.h}>Cableado</h3>
-          <WiringDiagram module={module} />
+          {module.id === "pca" ? <PcaInputWiring /> : <WiringDiagram module={module} />}
           {module.danger && <p className={s.warn}>{module.danger}</p>}
           {module.note && <p className={s.note}>{module.note}</p>}
           <h3 className={s.h}>Cómo probarlo</h3>

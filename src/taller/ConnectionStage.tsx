@@ -1,13 +1,15 @@
-import { useState } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { CASA_ALL_STEPS, CASA_PART_NODES } from "@/content/casa";
-import { MODULES, moduleAtShieldRow, SHIELD_ROWS, type ModuleId } from "@/content/kit";
-import { partPhoto } from "@/content/partImages";
-import { PinoutDetail } from "@/features/pinmap/PinoutDetail";
+import { MODULES, moduleAtShieldRow, SHIELD_ROWS, type ModuleId, type ModuleInfo } from "@/content/kit";
+import { PcaInputWiring, PinoutDetail } from "@/features/pinmap/PinoutDetail";
 import { ShieldBoard } from "@/features/pinmap/ShieldBoard";
-import { Wiring } from "@/features/pinmap/Wiring";
+import { WiringDiagram } from "@/features/pinmap/WiringDiagram";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
 import { Casa3D } from "./Casa3D";
+import { PcaChannelMap, usesPcaChannelMap } from "./PcaChannelMap";
+import { NeoPinout } from "./NeoPinout";
+import { hasPhysicalPinout, PhysicalPinout } from "./PhysicalPinout";
 import s from "./ConnectionStage.module.css";
 
 const DESTINATIONS = [
@@ -23,11 +25,9 @@ export function ConnectionStage({ selected, onSelect, onPart }: {
   onSelect: (id: ModuleId) => void;
   onPart: (id: ModuleId) => void;
 }) {
-  const [diagramOpen, setDiagramOpen] = useState(false);
-  const [view, setView] = useState<"casa" | "shield">("casa");
+  const [view, setView] = useState<"casa" | "shield">("shield");
   const module = MODULES.find(({ id }) => id === selected)!;
-  const photo = partPhoto(module.id);
-  const motorPhoto = module.id === "motor" ? partPhoto("dcmotor") : undefined;
+  const pcaMap = usesPcaChannelMap(selected);
 
   return (
     <div className={s.stage}>
@@ -45,7 +45,7 @@ export function ConnectionStage({ selected, onSelect, onPart }: {
         </select>
         <span className={s.views} role="group" aria-label="Vista">
           <button type="button" className={buttons.button} aria-pressed={view === "casa"} onClick={() => setView("casa")}>Casa 3D</button>
-          <button type="button" className={buttons.button} aria-pressed={view === "shield"} onClick={() => setView("shield")}>Mapa del Shield</button>
+          <button type="button" className={buttons.button} aria-pressed={view === "shield"} onClick={() => setView("shield")}>{pcaMap ? "Mapa del PCA9685" : "Mapa del Shield"}</button>
         </span>
       </label>
 
@@ -53,39 +53,53 @@ export function ConnectionStage({ selected, onSelect, onPart }: {
         <div className={s.map}>
           {view === "casa"
             ? <Casa3D assembled={CASA_ALL_STEPS} focus={CASA_PART_NODES[module.id] ?? []} label={`Casa en 3D con ${module.name} resaltado`} />
-            : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
+            : pcaMap ? <PcaChannelMap module={selected} /> : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
                 const next = moduleAtShieldRow(row);
                 if (next) onSelect(next.id);
               }} />}
         </div>
-        <aside className={s.module} aria-labelledby="review-module-name">
-          <header className={s.moduleHead} aria-live="polite">
-            <div className={s.pictures}>
-              {photo && <img src={photo} alt={motorPhoto ? "Puente H MX1508" : `Foto de ${module.name}`} />}
-              {motorPhoto && <img src={motorPhoto} alt="Motor DC con hélice" />}
-            </div>
-            <div>
-              <h3 id="review-module-name">{module.name}</h3>
-              <p>{module.where}</p>
-            </div>
-          </header>
-          <div key={selected} className={s.pins} tabIndex={0} role="region" aria-label="Destinos de los cables">
-            {module.danger && <p className={s.warning}>{module.danger}</p>}
-            <Wiring module={module} />
-            {module.note && <p className={s.note}>{module.note}</p>}
-          </div>
-          <footer className={s.actions}>
-            <button type="button" className={buttons.button} aria-haspopup="dialog" onClick={() => setDiagramOpen(true)}>Ampliar diagrama</button>
-            <button type="button" className={buttons.button} onClick={() => onPart(selected)}>Ver ficha</button>
-          </footer>
-        </aside>
+        <ConnectionPanel module={module} onPart={onPart} />
       </div>
+    </div>
+  );
+}
+
+export function ConnectionPanel({ module, onPart, picker, assembly }: {
+  module: ModuleInfo;
+  onPart: (id: ModuleId) => void;
+  picker?: ReactNode;
+  assembly?: boolean;
+}) {
+  const [diagramOpen, setDiagramOpen] = useState(false);
+  const heading = useId();
+  const physical = hasPhysicalPinout(module.id);
+  const pinout = module.id === "pca" ? <PcaInputWiring />
+    : module.id === "neo" ? <NeoPinout />
+    : physical ? <PhysicalPinout module={module} />
+    : <WiringDiagram module={module} />;
+
+  return (
+    <aside id={assembly ? "assembly-pinout" : undefined} className={s.module} aria-labelledby={heading} tabIndex={assembly ? -1 : undefined} data-picker={picker ? true : undefined}>
+      {picker}
+      <header className={s.moduleHead}>
+        <h3 id={heading}>{module.id === "pca" ? "Conecta el PCA9685" : `Pinout · ${module.name}`}</h3>
+      </header>
+      <div key={module.id} className={s.pins} tabIndex={0} role="region" aria-label="Pinout y destino de cada cable">
+        {module.id === "rfid" && <p className={s.warning}>Alimenta el RC522 desde el pin 3V3 de la DualMCU ONE.</p>}
+        {pinout}
+        {module.id !== "rfid" && module.danger && <p className={s.warning}>{module.danger}</p>}
+        {module.note && <p className={s.note}>{module.note}</p>}
+      </div>
+      <footer className={s.actions}>
+        <button type="button" className={buttons.button} aria-haspopup="dialog" onClick={() => setDiagramOpen(true)}>{module.id === "pca" ? "Ampliar conexiones" : "Ampliar diagrama"}</button>
+        <button type="button" className={buttons.button} onClick={() => onPart(module.id)}>Ver ficha</button>
+      </footer>
 
       {diagramOpen && (
         <ManualDialog title={`Cableado de ${module.name}`} onClose={() => setDiagramOpen(false)}>
-          <PinoutDetail module={module} />
+          {physical ? pinout : <PinoutDetail module={module} />}
         </ManualDialog>
       )}
-    </div>
+    </aside>
   );
 }

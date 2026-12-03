@@ -6,7 +6,7 @@ import s from "./NeoChain.module.css";
 
 /**
  * Cadena de tres NeoPixel WS2812: cada placa tiene 5V · DI · GND de un lado y 5V · DO · GND del otro.
- * La Shield (fila A4) alimenta al LED 1; la señal pasa DO → DI de una placa a la siguiente.
+ * La señal sale de A4 y pasa DO → DI de una placa a la siguiente.
  */
 
 const BOARD_W = 124;
@@ -39,7 +39,7 @@ export function NeoChain({ module }: { module: ModuleInfo }) {
     <figure className={s.figure}>
       <div className={s.scroller} tabIndex={0} aria-label="Desliza para ver la cadena completa">
         <svg className={s.svg} viewBox={`-4 0 ${W + 8} ${H}`} role="img"
-          aria-label={`Cadena NeoPixel: Shield A4 S a DI del LED 1, DO del LED 1 a DI del LED 2, DO del LED 2 a DI del LED 3. 5V y GND llegan a los tres desde la fila A4.`}>
+          aria-label={`Cadena NeoPixel: Shield A4 S a DI del LED 1, DO del LED 1 a DI del LED 2, DO del LED 2 a DI del LED 3. Los tres reciben 5 V regulados y comparten tierra con A4 G.`}>
           <defs>
             <marker id={arrow} viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto">
               <path d="M0 0L10 5L0 10Z" fill="var(--w-sig1)" />
@@ -48,12 +48,12 @@ export function NeoChain({ module }: { module: ModuleInfo }) {
 
           {/* Shield, fila A4 */}
           <rect x={0} y={TOP} width={SHIELD_W} height={H - TOP - 10} rx={10} fill={PARTS.shield.pcb} stroke={PARTS.shield.edge} strokeWidth={2} />
-          <text className={s.title} x={12} y={TOP + 24}>Sensor Shield</text>
+          <text className={s.title} x={12} y={TOP + 24}>Shield y fuente</text>
           <text className={s.head} x={12} y={TOP + 46}>Fila A4</text>
           {gpio !== undefined && <text className={s.hint} x={12} y={TOP + 62}>GPIO {gpio}</text>}
           {ROW_ORDER.map((row) => (
             <text key={row} className={s.pinText} x={SHIELD_W - 14} y={ROWS[row] + 4} textAnchor="end">
-              {row === "vcc" ? "V · 5V" : row === "data" ? "S · señal" : "G · tierra"}
+              {row === "vcc" ? "Fuente de 5V" : row === "data" ? "S · señal" : "G · tierra"}
             </text>
           ))}
 

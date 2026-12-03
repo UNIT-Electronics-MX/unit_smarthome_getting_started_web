@@ -1,7 +1,10 @@
 import { createElement, useEffect, useRef, useState } from "react";
 import {
-  CAD_MODELS, SHIELD_COMMUNITY_MODEL, SHIELD_PINOUT, cadPreview, cadUrl, type CadId, type CadModel,
+  CAD_MODELS, COMPONENT_CAD, SHIELD_COMMUNITY_MODEL, SHIELD_PINOUT, cadPreview, cadUrl, type CadId, type CadModel,
 } from "@/content/cad";
+import { PcaPowerLabels } from "./PcaPowerLabels";
+import { MODULES } from "@/content/kit";
+import { AssemblyWiringReview, HubConnection, ModuleWiring } from "@/features/assembly/AssemblyConnections";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
 import s from "./CadBrowser.module.css";
@@ -79,7 +82,7 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
           "shadow-intensity": ".25",
           "environment-image": "neutral",
           loading: "eager",
-        })}
+        }, id === "pca9685" ? <PcaPowerLabels /> : undefined)}
         {!ready && (
           <div className={s.preview}>
             <img src={cadPreview(id)} alt={failed ? `Vista CAD de ${label}` : ""} />
@@ -95,9 +98,24 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
 }
 
 function CadModelPanel({ model, inDialog = false }: { model: CadModel; inDialog?: boolean }) {
+  const modules = MODULES.filter(({ id, dest }) => (
+    COMPONENT_CAD[id] === model.id || (model.id === "shield" && dest === "shield")
+  ));
+  const showHub = model.id === "hub" || model.id === "dualmcu";
+
   return (
     <div className={s.panel}>
-      <Model key={model.id} id={model.id} label={model.label} showTitle={!inDialog} />
+      <Model id={model.id} label={model.label} showTitle={!inDialog} />
+      {(modules.length > 0 || showHub || model.id === "casa") && (
+        <details className={buttons.disclosure}>
+          <summary>Revisar conexiones</summary>
+          <div className={s.wiring}>
+            {model.id === "casa" && <AssemblyWiringReview />}
+            {showHub && <HubConnection />}
+            {modules.length > 0 && <ModuleWiring modules={modules} />}
+          </div>
+        </details>
+      )}
       <div className={s.links}>
         {!model.noStep && <a className={`${buttons.button} ${buttons.primary}`} href={cadUrl(`${model.id}-step.zip`)} download>Descargar STEP (.zip)</a>}
         <a className={buttons.button} href={model.source} target={inDialog ? "_blank" : undefined} rel={inDialog ? "noreferrer" : undefined}>{model.sourceLabel ?? "Fuente del modelo"}</a>
@@ -152,7 +170,7 @@ export function CadBrowser({ modelId }: { modelId?: string }) {
           </a>
         ))}
       </nav>
-      <CadModelPanel model={model} />
+      <CadModelPanel key={model.id} model={model} />
     </div>
   );
 }

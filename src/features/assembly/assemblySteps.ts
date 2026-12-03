@@ -1,5 +1,5 @@
 import type { CadId } from "@/content/cad";
-import type { ModuleId } from "@/content/kit";
+import { PCA_LOGIC_WIRING, PCA_POWER_WIRING, type ModuleId } from "@/content/kit";
 
 export type AssemblyStep = {
   id: string;
@@ -26,7 +26,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     ],
     hardware: "4 M3×8 para las patas, 2 M2×8 para la puerta y el soporte, 2 M3×10 para el brazo.",
     modules: ["servo"],
-    connections: ["Enchufa el servo al canal 0 del PCA9685 de la pared Q. Sujeta el cable lejos del brazo y deja holgura para mover la puerta."],
+    connections: ["Vuelve a conectar el servo a los mismos pines que usaste para centrarlo. Sujeta el cable lejos del brazo y deja holgura para mover la puerta."],
   },
   {
     id: "3",
@@ -70,29 +70,30 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
   {
     id: "6",
     title: "Pared E",
-    views: ["Pared E con el botón táctil y el soporte del PIR", "Pared E colocada junto al cableado interior"],
+    views: ["Pared E con el botón táctil (render del kit original)", "Pared E colocada junto al cableado interior"],
     instructions: [
-      "Fija el soporte del PIR a la pared E y coloca el sensor en él.",
       "Monta el botón táctil con tuercas separadoras y deja los conectores hacia el interior.",
     ],
-    hardware: "2 M3×8 para el PIR y 4 M2×8 para el botón.",
-    modules: ["pir", "touch"],
-    connections: ["Conecta el PIR a D6 y el botón táctil a A5. Deja holgura en los cables para encajar la pared E en la base."],
+    note: "Usa el render como referencia para ubicar el botón táctil. En este paso solo se monta el botón.",
+    hardware: "4 M2×8 para el botón.",
+    modules: ["touch"],
+    connections: ["Conecta el botón táctil a A5 y deja holgura para encajar la pared E."],
   },
   {
     id: "7",
     title: "Panel F",
-    views: ["Sensores en la cara exterior del panel F", "Cara interior con los cables y el puente H"],
+    views: ["Cara exterior del panel F (render del kit original)", "Cara interior con los cables y el puente H (render del kit original)"],
     instructions: [
       "Fija la placa de detección de lluvia y su módulo de control al panel F.",
-      "Coloca el receptor IR, el fotoresistor y el puente H en sus perforaciones.",
+      "Coloca el fotoresistor y el puente H en sus perforaciones.",
       "Une las dos partes del sensor de lluvia con su cable de dos conductores.",
     ],
-    hardware: "M3×8 y M3×10 para el sensor de lluvia, M2×8 para el IR, M2.5×8 para el fotoresistor y el puente H.",
-    modules: ["rain", "ir", "ldr", "motor"],
+    note: "Las instrucciones indican qué piezas del render se montan en el taller.",
+    hardware: "M3×8 y M3×10 para el sensor de lluvia y M2.5×8 para el fotoresistor y el puente H.",
+    modules: ["rain", "ldr", "motor"],
     connections: [
-      "Conecta el comparador de lluvia a D8, el receptor IR a D9 y el fotoresistor a A0 antes de asentar el panel F.",
-      "Alimenta el MX1508 desde V y G del Shield. Lleva PWM de CH1 a IN1 y PWM de CH2 a IN2. Reserva la salida MOTOR A para el ventilador de la planta alta.",
+      "Conecta el comparador de lluvia a D8 y el fotoresistor a A0 antes de asentar el panel F.",
+      "Lleva CH1 V+ (3.3 V) y CH1 GND al + y al − del MX1508. Conecta CH1 PWM a IN1 y CH2 PWM a IN2. Reserva MOTOR A para los dos cables del ventilador.",
     ],
     models: ["mx1508"],
   },
@@ -104,20 +105,17 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
       "PCA9685 atornillado en la parte alta de la pared Q",
       "Cable Qwiic del RP2040 al Hub I2C, con el conector aún accesible",
       "Sensor Shield V5 encajado sobre la DualMCU ONE, con el Qwiic ya conectado",
-      "Pared Q armada con la lógica del PCA9685 conectada al Hub y la bornera V+ al Shield",
+      "Pared Q cableada. VCC recibe 3.3 V del Hub y la bornera V+ recibe 3.3 V del Shield adaptado.",
     ],
     instructions: [
-      "Con todo desenchufado, retira el Shield y el Qwiic de la prueba del servo. Atornilla la DualMCU ONE sobre los separadores de latón y fija el Hub I2C a su lado.",
+      "Con el USB y el eliminador desconectados, atornilla la DualMCU ONE sobre los separadores de latón y fija el Hub I2C a su lado.",
       "Fija el PCA9685 en la parte alta de la pared Q, con su bornera accesible.",
       "Conecta el cable Qwiic al puerto I2C del RP2040 y a cualquier puerto del Hub I2C.",
       "Alinea las hileras de pines del Sensor Shield V5 con los conectores de la DualMCU ONE. Presiona parejo hasta que quede asentado.",
     ],
     hardware: "M3×6 para la DualMCU ONE, 2 M3×10 para el Hub, 4 M2.5×8 para el PCA9685.",
     modules: ["pca"],
-    connections: [
-      "Conecta la lógica del PCA9685 al Hub I2C con un Qwiic a Dupont. 3V3 del Hub va a VCC y las señales GND, SDA y SCL coinciden por nombre.",
-      "Conecta V y G del Shield a V+ y GND de la bornera del PCA9685. Verifica que V suministre 5 V para el servo.",
-    ],
+    connections: [PCA_LOGIC_WIRING, PCA_POWER_WIRING],
     models: ["dualmcu", "hub", "pca9685"],
     wiring: "control",
   },

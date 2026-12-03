@@ -1,11 +1,13 @@
+import workshopSketch from "../duino/duino.ino?url";
 import { useEffect, useState } from "react";
 import { Section } from "@/ui/Section";
 import { EspFlasher } from "@/features/flasher/EspFlasher";
 import { loadManifest, firmwareUrl, type FirmwareManifest } from "@/features/flasher/manifest";
 import { PinMap } from "@/features/pinmap/PinMap";
+import { PcaChannelMap } from "./taller/PcaChannelMap";
 import { Checklist } from "@/features/checklist/Checklist";
 import {
-  BUILD, CODE, DELICATE, DUALMCU_REPO, FIRMWARE, FIRST_TEST, HERO, NAV, NEEDS, ORDER_TIP, REPO, RULES, SERVO, SHOP,
+  BUILD, CODE, DELICATE, DUALMCU_REPO, FIRMWARE, FIRST_TEST, HERO, NAV, NEEDS, ORDER_TIP, REPO, RULES, SERVO, SERVO_POWER_NOTE, SHOP,
   TROUBLE, VALIDATE, WIKI, img,
 } from "@/content/kit";
 import fs from "@/features/flasher/Flasher.module.css";
@@ -82,6 +84,7 @@ export function App() {
           <p className={s.check}>{FIRMWARE.check}</p>
           <details className={s.details}>
             <summary>{FIRMWARE.ide.title}</summary>
+            <p><a href={workshopSketch} download="duino.ino">Descargar sketch RP2040 del taller</a></p>
             <p>{FIRMWARE.ide.boards} <a href={DUALMCU_REPO}>README de la DualMCU ONE</a>.</p>
             <div className={s.two}>
               <div><h4>Librerías RP2040</h4><ul className={s.chips}>{FIRMWARE.ide.libsRp.map((l) => <li key={l}>{l}</li>)}</ul></div>
@@ -93,9 +96,9 @@ export function App() {
         </Section>
 
         <Section id="servo" step="1" title="Centra el servo antes de montar la puerta" lead={SERVO.intro}>
-          <img className={s.diagram} src={img("servo.png")} alt="Conexión mínima para centrar el servo" loading="lazy" />
+          <PcaChannelMap module="servo" />
           <ol className={s.steps}>{SERVO.steps.map((t) => <li key={t}>{t}</li>)}</ol>
-          <p className={s.warnBox}>{SERVO.fail}</p>
+          <p className={s.warnBox}>{SERVO_POWER_NOTE}</p><p className={s.warnBox}>{SERVO.fail}</p>
         </Section>
 
         <Section id="armado" step="2–10" title="Arma la estructura" lead={ORDER_TIP}>
@@ -129,7 +132,7 @@ export function App() {
               <article key={d.id} className={s.card}>
                 <h3>{d.title}</h3>
                 <ul className={s.bullets}>{d.points.map((p) => <li key={p}>{p}</li>)}</ul>
-                <img className={s.diagram} src={img(d.image)} alt={`Diagrama: ${d.title}`} loading="lazy" />
+                <img className={s.diagram} src={img(d.image)} alt={d.title} loading="lazy" />
               </article>
             ))}
           </div>

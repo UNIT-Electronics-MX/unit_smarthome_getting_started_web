@@ -86,6 +86,7 @@ export function ShieldBoard({ module, usedRows = [], onPickRow, fit = false }: P
   const colors = wireColors(wires);
   const shieldWires = wires.flatMap((wire, i) => (wire.shield ? [{ ...wire.shield, from: wire.from, gpio: wire.gpio, color: colors[i]!.color }] : []));
   const moduleRows = new Set(shieldWires.map((wire) => wire.row));
+  const power3V3 = module?.id === "rfid";
   const route = module ? HUB_ROUTE[module.dest] : undefined;
 
   // Una etiqueta por fila: la señal (S) con su GPIO. Digitales hacia la izquierda, analógicos a la derecha.
@@ -116,7 +117,7 @@ export function ShieldBoard({ module, usedRows = [], onPickRow, fit = false }: P
   }, [focusX, vbLeft, vbRight]);
 
   const label = module
-    ? `Sensor Shield sobre la DualMCU ONE con las conexiones de ${module.name}: ${shieldWires.map((w) => `${w.from} en ${w.row} ${w.terminal}`).join(", ") || route || "sin filas de la Shield"}`
+    ? `Sensor Shield sobre la DualMCU ONE con las conexiones de ${module.name}: ${shieldWires.map((w) => `${w.from} en ${w.row} ${w.terminal}`).join(", ") || route || "sin filas de la Shield"}${power3V3 ? ", alimentación en 3V3 de la DualMCU ONE" : ""}`
     : "Sensor Shield V5 sobre la DualMCU ONE";
 
   const row = (pin: string, cols: Record<ShieldTerminal, number>, labelX: number) => {
@@ -182,7 +183,12 @@ export function ShieldBoard({ module, usedRows = [], onPickRow, fit = false }: P
           <Header x={703} y={302} n={8} />
           {EDGE_DIGITAL.map(({ t, y }) => <text key={t} className={s.edgeLabel} x={110} y={y + 5}>{t}</text>)}
           {EDGE_ANALOG.map(({ t, y }) => <text key={t} className={s.edgeLabel} x={694} y={y + 5} textAnchor="end">{t}</text>)}
-          {EDGE_POWER.map(({ t, y }, i) => <text key={i} className={s.edgeLabel} x={694} y={y + 5} textAnchor="end">{t}</text>)}
+          {EDGE_POWER.map(({ t, y }, i) => (
+            <g key={i}>
+              {power3V3 && t === "3V3" && <rect className={s.mine} x={649} y={y - 14} width={83} height={28} rx={5} />}
+              <text className={s.edgeLabel} x={694} y={y + 5} textAnchor="end">{t}</text>
+            </g>
+          ))}
           <text className={s.silk} transform="translate(640 160) rotate(-90)" textAnchor="middle">ANALOG IN</text>
           <text className={s.silk} transform="translate(640 380) rotate(-90)" textAnchor="middle">POWER</text>
           <text className={s.silk} transform="translate(186 540) rotate(-90)" textAnchor="middle">DIGITAL (PWM~)</text>

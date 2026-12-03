@@ -27,6 +27,7 @@
 .preview img { display: block; inline-size: min(75%, 450px); block-size: 74%; object-fit: contain; }
 .status { position: absolute; inset: auto 12px 9px; width: fit-content; max-inline-size: calc(100% - 24px); margin: auto; padding: 5px 9px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--muted); text-align: center; font-size: .875rem; }
 .controls, .links { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.wiring { padding: 0 12px 12px; }
 .help { margin: 0; color: var(--muted); font-size: .875rem; }
 @media (min-width: 820px) {
   .browser { grid-template-columns: minmax(170px, 240px) minmax(0, 1fr); gap: 20px; }

@@ -61,14 +61,15 @@ export function BoardStage() {
   );
 }
 
-export function ReferenceStage({ images, preview, main }: { images: readonly StageImage[]; preview?: ReactNode; main?: ReactNode }) {
+export function ReferenceStage({ images, preview, main, split, toolbar }: { images: readonly StageImage[]; preview?: ReactNode; main?: ReactNode; split?: boolean; toolbar?: ReactNode }) {
   const [index, select] = useState(0);
   const active = images[index]!;
   const captionId = useId();
 
   return (
-    <div className={s.reference} data-preview={preview ? true : undefined}>
-      {main ?? <div className={s.gallery}>
+    <div className={s.reference} data-preview={preview ? true : undefined} data-split={split || undefined}>
+      {main ?? <div className={s.gallery} data-toolbar={toolbar ? true : undefined}>
+        {toolbar}
         <figure className={s.frame} aria-describedby={captionId}>
           <div className={s.imageWell}>
             <ExpandableImage key={active.src} src={active.src} title={active.caption} />

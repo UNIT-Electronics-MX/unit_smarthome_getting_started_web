@@ -5,10 +5,54 @@
 #include <Adafruit_GFX.h>
 #include <Adafruit_SSD1306.h>
 #include <Adafruit_NeoPixel.h>
+#include <hardware/watchdog.h>
+#if defined(USE_TINYUSB)
+#include <Adafruit_TinyUSB.h>
+class WebUsbPort : public Adafruit_USBD_WebUSB {
+public:
+    size_t write(uint8_t byte) override {
+        if (used == sizeof(buffer)) {
+            used = complete;
+            dropping = true;
+        }
+        if (!dropping) buffer[used++] = byte;
+        if (byte == '\n') {
+            complete = used;
+            dropping = false;
+        }
+        return 1;
+    }
 
-// Detectar protocolos IR conocidos sin interpretar ruido como un comando.
-#define EXCLUDE_UNIVERSAL_PROTOCOLS
-#include <IRremote.hpp>
+    size_t write(const uint8_t* bytes, size_t count) override {
+        for (size_t i = 0; i < count; ++i) write(bytes[i]);
+        return count;
+    }
+
+    void flush() override {
+        if (!connected()) {
+            used = complete = 0;
+            dropping = false;
+            return;
+        }
+        // Keep the hardware loop running if the browser stops reading.
+        const size_t sent = complete ? tud_vendor_write(buffer, complete) : 0;
+        if (sent) {
+            used -= sent;
+            complete -= sent;
+            memmove(buffer, buffer + sent, used);
+        }
+        Adafruit_USBD_WebUSB::flush();
+    }
+
+private:
+    uint8_t buffer[4096];
+    size_t used = 0;
+    size_t complete = 0;
+    bool dropping = false;
+};
+
+WebUsbPort webUsb;
+#endif
 
 // =====================================
 // I2C
@@ -72,9 +116,18 @@ MFRC522 rfid(RFID_CS, RFID_RST);
 #define DOORBELL_COOLDOWN_MS 3000 // evita que suene sin parar si dejan el dedo
 
 // =====================================
-// RECEPTOR IR HX1838 - Shield D9
+// FOTORESISTOR KY-018 - Shield A0 (GPIO26, 3.3 V)
 // =====================================
-#define IR_PIN 3
+constexpr uint8_t LDR_PIN = 26;
+constexpr uint16_t LDR_ADC_MAX = 1023;
+constexpr uint8_t LDR_AVERAGE_SAMPLES = 8;
+constexpr bool LDR_DARK_READS_HIGH = true;
+constexpr uint16_t LDR_NIGHT_THRESHOLD = 600; // Oscuridad: 0 a 1023
+constexpr uint16_t LDR_DAY_THRESHOLD = 450;
+constexpr unsigned long LDR_SAMPLE_MS = 200;
+constexpr uint32_t LDR_CAL_MAGIC = 0x4C445231;
+constexpr int LDR_MIN_SPAN = 20;
+constexpr uint8_t DOORBELL_TONE_COUNT = 3;
 
 // =====================================
 // NEOPIXEL WS2812 x3 - Shield A4 (cadena)
@@ -83,9 +136,10 @@ MFRC522 rfid(RFID_CS, RFID_RST);
 #define NEO_COUNT  3
 
 // Posicion de cada LED en la cadena
-#define LED_DOOR    0   // LED 0: puerta (indicador de acceso)
-#define LED_INSIDE  1   // LED 1: interior
-#define LED_BACK    2   // LED 2: parte de atras
+#define LED_DOOR    2   // LED 2: puerta (indicador de acceso)
+#define LED_INSIDE  0   // LED 0: interior
+#define LED_BACK    1   // LED 1: parte de atras
+const uint8_t LED_SEQUENCE_ORDER[NEO_COUNT] = { LED_DOOR, LED_INSIDE, LED_BACK };
 
 #define WELCOME_MS  20000   // luz interior de bienvenida tras un acceso
 
@@ -200,14 +254,24 @@ struct Settings {
     uint8_t  cardCount;
     Card     cards[MAX_CARDS];
     uint8_t  flameOff;     // 0 = alarma de flama activa (por defecto)
-    uint8_t  ledDoor;     // DoorLedMode (LED 0)
+    uint8_t  ledDoor;     // DoorLedMode
     uint8_t  ledBright;    // indice en LED_BRIGHT_LEVELS
-    uint8_t  ledInside;    // LightMode   (LED 1)
-    uint8_t  ledBack;      // LightMode   (LED 2)
+    uint8_t  ledInside;    // LightMode
+    uint8_t  ledBack;      // LightMode (trasero)
     uint8_t  fanSpeed;     // % de velocidad del ventilador
     uint8_t  pirLightOff;  // campo reservado para conservar el formato EEPROM
     uint8_t  rainOff;      // 0 = cerrar la puerta al llover (por defecto)
+    uint32_t ldrCalMagic;
+    uint16_t ldrDayReading;
+    uint16_t ldrNightReading;
+    uint8_t doorbellTone;
+    uint32_t ledRgb[NEO_COUNT];
 };
+
+constexpr int ASSEMBLY_MODE_ADDRESS = 511;
+constexpr uint8_t ASSEMBLY_MODE_ENABLED = 0xA6;
+static_assert(sizeof(Settings) <= ASSEMBLY_MODE_ADDRESS, "La configuracion invade el indicador de armado");
+bool assemblyTest = false;
 
 // Formato anterior, solo para migrar las tarjetas ya registradas
 struct CardV1 {
@@ -235,6 +299,7 @@ struct Note {
 
 enum Screen {
     SCR_MENU,          // menu principal
+    SCR_CLIMATE_IDLE,  // temperatura y humedad en reposo
     SCR_CARDS,         // lista de tarjetas (CRUD)
     SCR_CARD_ACTIONS,  // acciones sobre una tarjeta
     SCR_CARD_INFO,     // detalle de una tarjeta
@@ -244,8 +309,8 @@ enum Screen {
     SCR_RESULT,        // mensaje de resultado
     SCR_LAST,          // ultimo acceso
     SCR_EDIT_TIME,     // tiempo de apertura
+    SCR_LDR_CAL,       // calibrar la luz ambiental
     SCR_FLAME,         // lectura en vivo del sensor de flama
-    SCR_IR,            // diagnostico del control NEC
     SCR_ALARM,         // alarma de incendio
     SCR_LED_TEST,      // prueba de los NeoPixel uno por uno
     SCR_FAN_SPEED,     // ajustar velocidad del ventilador
@@ -274,7 +339,7 @@ enum MenuItem {
     M_LAST,
     M_SECURITY,
     M_FLAME_VIEW,
-    M_IR_VIEW,
+    M_LDR_CAL,
     M_FLAME_ALARM,
     M_RAIN,
     M_FAN,
@@ -282,6 +347,7 @@ enum MenuItem {
     M_LED_DOOR,
     M_LED_INSIDE,
     M_LED_BACK,
+    M_LED_EXTERIOR_AUTO,
     M_LED_ALL,
     M_LED_BRIGHT,
     M_LED_TEST,
@@ -302,20 +368,24 @@ enum CardAction {
     ACTION_COUNT
 };
 
-// LED 0 (puerta): indicador de acceso
+// Puerta: indicador de acceso
 enum DoorLedMode {
     DOORLED_AUTO,    // azul cerrada, verde abierta + avisos de acceso
     DOORLED_ON,      // luz blanca fija + avisos de acceso
     DOORLED_OFF,     // apagado (la alarma de fuego si lo enciende)
+    DOORLED_NIGHT,   // luz calida en oscuridad + avisos de acceso
+    DOORLED_RGB,
     DOORLED_COUNT
 };
 
-// LED 1 (interior) y LED 2 (atras): iluminacion
+// Interior y atras: iluminacion
 enum LightMode {
     LIGHT_OFF,
     LIGHT_WHITE,
     LIGHT_WARM,
     LIGHT_RAINBOW,
+    LIGHT_AUTO,         // Solo luz trasera
+    LIGHT_RGB,
     LIGHT_COUNT
 };
 
@@ -331,6 +401,247 @@ void showResult(bool ok, const char* l1, const char* l2,
                 const char* detail, Screen back,
                 unsigned long timeout = 2500);
 void ledFlash(uint32_t color, unsigned long ms);
+
+// =====================================
+// PROTOCOLO JSON POR USB SERIE
+// =====================================
+// El protocolo acepta objetos planos con cadenas, booleanos y enteros sin signo.
+enum SerialJsonKind { JSON_STRING, JSON_BOOL, JSON_UINT };
+
+struct SerialJsonField {
+    char* key;
+    SerialJsonKind kind;
+    char* string;
+    uint32_t number;
+};
+
+class SerialJsonRequest {
+public:
+    bool parse(char* line) {
+        cursor = line;
+        count = 0;
+        if (!take('{')) return false;
+        if (take('}')) return *cursor == '\0';
+
+        do {
+            if (count == sizeof(fields) / sizeof(fields[0])) return false;
+            auto& field = fields[count];
+            field.key = readString();
+            if (!field.key || find(field.key) || !take(':') || !readValue(field)) {
+                return false;
+            }
+            ++count;
+        } while (take(','));
+
+        return take('}') && *cursor == '\0';
+    }
+
+    const SerialJsonField* find(const char* key) const {
+        for (uint8_t i = 0; i < count; ++i) {
+            if (strcmp(fields[i].key, key) == 0) return &fields[i];
+        }
+        return nullptr;
+    }
+
+    const char* string(const char* key) const {
+        const auto* field = find(key);
+        return field && field->kind == JSON_STRING ? field->string : nullptr;
+    }
+
+private:
+    char* cursor = nullptr;
+    uint8_t count = 0;
+    SerialJsonField fields[10]{};
+
+    void skipSpace() {
+        while (*cursor == ' ' || *cursor == '\t' || *cursor == '\r') ++cursor;
+    }
+
+    bool take(char delimiter) {
+        skipSpace();
+        if (*cursor != delimiter) return false;
+        ++cursor;
+        skipSpace();
+        return true;
+    }
+
+    char* readString() {
+        skipSpace();
+        if (*cursor != '"') return nullptr;
+        char* start = ++cursor;
+        char* out = start;
+        while (*cursor != '"') {
+            if (static_cast<uint8_t>(*cursor) < 0x20) return nullptr;
+            char c = *cursor++;
+            if (c == '\\') {
+                if (!*cursor) return nullptr;
+                c = *cursor++;
+                switch (c) {
+                    case '"': case '\\': case '/': break;
+                    case 'b': c = '\b'; break;
+                    case 'f': c = '\f'; break;
+                    case 'n': c = '\n'; break;
+                    case 'r': c = '\r'; break;
+                    case 't': c = '\t'; break;
+                    default: return nullptr;
+                }
+            }
+            *out++ = c;
+        }
+        ++cursor;
+        *out = '\0';
+        return start;
+    }
+
+    bool readValue(SerialJsonField& field) {
+        if (*cursor == '"') {
+            field.kind = JSON_STRING;
+            field.string = readString();
+            return field.string != nullptr;
+        }
+        if (strncmp(cursor, "true", 4) == 0 || strncmp(cursor, "false", 5) == 0) {
+            field.kind = JSON_BOOL;
+            field.number = *cursor == 't';
+            cursor += field.number ? 4 : 5;
+            return true;
+        }
+        if (*cursor < '0' || *cursor > '9') return false;
+        field.kind = JSON_UINT;
+        field.number = 0;
+        if (*cursor == '0') {
+            ++cursor;
+            return true;
+        }
+        do {
+            const uint8_t digit = *cursor++ - '0';
+            if (field.number > (UINT32_MAX - digit) / 10) return false;
+            field.number = field.number * 10 + digit;
+        } while (*cursor >= '0' && *cursor <= '9');
+        return true;
+    }
+};
+
+inline void printJsonString(Print& out, const char* value) {
+    out.write('"');
+    for (; *value; ++value) {
+        const uint8_t c = *value;
+        if (c == '"' || c == '\\') out.write('\\');
+        if (c < 0x20) {
+            char escaped[7];
+            snprintf(escaped, sizeof(escaped), "\\u%04x", unsigned(c));
+            out.print(escaped);
+        } else {
+            out.write(c);
+        }
+    }
+    out.write('"');
+}
+
+// UART0: GPIO0 (TX), GPIO1 (RX), 115200 8N1.
+class UartOutput : public Print {
+public:
+    size_t write(uint8_t byte) override {
+        if (used == sizeof(buffer)) {
+            used = complete;
+            dropping = true;
+        }
+        if (!dropping) buffer[(head + used++) % sizeof(buffer)] = byte;
+        if (byte == '\n') {
+            complete = used;
+            dropping = false;
+        }
+        return 1;
+    }
+
+    void drain() {
+        // Enviar solo lo que cabe en la FIFO sin detener el bucle de control.
+        for (uint8_t i = 0; i < 64 && complete && Serial1.availableForWrite(); ++i) {
+            if (Serial1.write(buffer[head]) != 1) break;
+            head = (head + 1) % sizeof(buffer);
+            --used;
+            --complete;
+        }
+    }
+
+private:
+    uint8_t buffer[4096];
+    size_t head = 0;
+    size_t used = 0;
+    size_t complete = 0;
+    bool dropping = false;
+};
+
+UartOutput uartOutput;
+
+class CdcOutput : public Print {
+public:
+    size_t write(uint8_t byte) override {
+        uartOutput.write(byte);
+        return Serial.write(byte);
+    }
+
+    size_t write(const uint8_t* bytes, size_t size) override {
+        for (size_t i = 0; i < size; ++i) uartOutput.write(bytes[i]);
+        return Serial.write(bytes, size);
+    }
+};
+
+CdcOutput cdcOutput;
+
+struct UsbSession {
+    Stream& port;
+    Print& out;
+    bool announced = false;
+    bool ldrReported = false;
+    unsigned long lastLdrReport = 0;
+    uint16_t lastLdrReading = 0;
+    bool lastLdrDark = false;
+    bool sensorStream = false;
+    bool lastTouch = false;
+    unsigned long lastSensorReport = 0;
+    char line[256];
+    size_t used = 0;
+    bool discarded = false;
+};
+
+UsbSession serialSession{Serial, cdcOutput};
+UsbSession uartSession{Serial1, uartOutput};
+#if defined(USE_TINYUSB)
+UsbSession webUsbSession{webUsb, webUsb};
+#endif
+UsbSession* usbSession = &serialSession;
+void serviceUsbSession(UsbSession& session, bool connected, bool bootComplete);
+
+class SerialJsonLog : public Print {
+public:
+    size_t write(uint8_t c) override {
+        if (c == '\n') {
+            if (used) {
+                message[used] = '\0';
+                if (Serial) emit(Serial);
+                emit(uartOutput);
+#if defined(USE_TINYUSB)
+                if (webUsb.connected()) emit(webUsb);
+#endif
+            }
+            used = 0;
+        } else if (c != '\r' && used < sizeof(message) - 1) {
+            message[used++] = c;
+        }
+        return 1;
+    }
+private:
+    void emit(Print& out) {
+        out.print("{\"event\":\"log\",\"message\":");
+        printJsonString(out, message);
+        out.println('}');
+    }
+
+    char message[128];
+    size_t used = 0;
+};
+
+SerialJsonLog serialLog;
 
 Settings settings;
 
@@ -350,27 +661,57 @@ bool settingsValid() {
            settings.openSeconds <= OPEN_TIME_MAX;
 }
 
+bool hasLdrCalibration() {
+    return settings.ldrCalMagic == LDR_CAL_MAGIC &&
+           settings.ldrDayReading <= LDR_ADC_MAX && settings.ldrNightReading <= LDR_ADC_MAX &&
+           abs(int(settings.ldrNightReading) - settings.ldrDayReading) >= LDR_MIN_SPAN;
+}
+
+void defaultLdrSettings() {
+    settings.ldrCalMagic = 0;
+    settings.ldrDayReading = LDR_DAY_THRESHOLD;
+    settings.ldrNightReading = LDR_NIGHT_THRESHOLD;
+}
+
 void loadSettings() {
 
     EEPROM.begin(512);
+    assemblyTest = EEPROM.read(ASSEMBLY_MODE_ADDRESS) == ASSEMBLY_MODE_ENABLED;
     EEPROM.get(0, settings);
 
     if (settingsValid()) {
 
         // Campos agregados al final: en memorias anteriores pueden venir con basura
         bool fix = false;
+        if (!hasLdrCalibration() &&
+            (settings.ldrCalMagic || settings.ldrDayReading != LDR_DAY_THRESHOLD ||
+             settings.ldrNightReading != LDR_NIGHT_THRESHOLD)) {
+            defaultLdrSettings();
+            fix = true;
+        }
 
         if (settings.flameOff > 1)                { settings.flameOff = 0;  fix = true; }
         if (settings.ledDoor >= DOORLED_COUNT)     { settings.ledDoor = 0;  fix = true; }
         if (settings.ledBright > 3)               { settings.ledBright = 1; fix = true; }
-        if (settings.ledInside >= LIGHT_COUNT)    { settings.ledInside = 0; fix = true; }
+        if (settings.ledInside >= LIGHT_COUNT || settings.ledInside == LIGHT_AUTO) {
+            settings.ledInside = LIGHT_OFF;
+            fix = true;
+        }
         if (settings.ledBack >= LIGHT_COUNT)      { settings.ledBack = 0;   fix = true; }
         if (settings.pirLightOff > 1)             { settings.pirLightOff = 0; fix = true; }
+        if (settings.doorbellTone >= DOORBELL_TONE_COUNT) { settings.doorbellTone = 0; fix = true; }
         if (settings.rainOff > 1)                 { settings.rainOff = 0;   fix = true; }
         if (settings.fanSpeed < FAN_SPEED_MIN ||
             settings.fanSpeed > FAN_SPEED_MAX) {
             settings.fanSpeed = FAN_SPEED_DEFAULT;
             fix = true;
+        }
+
+        for (uint32_t& color : settings.ledRgb) {
+            if (color > C_WHITE) {
+                color = C_WHITE;
+                fix = true;
+            }
         }
 
         if (fix) {
@@ -404,12 +745,15 @@ void loadSettings() {
             defaultName(settings.cards[i].name, i + 1);
         }
 
-        settings.ledDoor  = DOORLED_AUTO;
+        settings.ledDoor  = DOORLED_NIGHT;
+        settings.ledBack  = LIGHT_AUTO;
+        defaultLdrSettings();
         settings.ledBright = 1;
         settings.fanSpeed  = FAN_SPEED_DEFAULT;
+        for (uint32_t& color : settings.ledRgb) color = C_WHITE;
 
         saveSettings();
-        Serial.println("Configuracion migrada a V2");
+        serialLog.println("Configuracion migrada a V2");
         return;
     }
 
@@ -419,15 +763,17 @@ void loadSettings() {
     settings.soundOn     = 1;
     settings.openSeconds = 3;
     settings.cardCount   = 0;
-    settings.ledDoor    = DOORLED_AUTO;
+    settings.ledDoor    = DOORLED_NIGHT;
     settings.ledBright   = 1;
     settings.ledInside   = LIGHT_OFF;
-    settings.ledBack     = LIGHT_OFF;
+    settings.ledBack     = LIGHT_AUTO;
+    defaultLdrSettings();
     settings.fanSpeed    = FAN_SPEED_DEFAULT;
+    for (uint32_t& color : settings.ledRgb) color = C_WHITE;
 
     saveSettings();
 
-    Serial.println("Configuracion inicial creada");
+    serialLog.println("Configuracion inicial creada");
 }
 
 // =====================================
@@ -461,6 +807,9 @@ const Note MEL_INTRUDER[] = { {1500, 150}, {750, 150} };            // sirena de
 
 // Timbre: ding-dong (mi - do)
 const Note MEL_DOORBELL[] = { {1319, 350}, {0, 60}, {1047, 650} };
+const Note MEL_DOORBELL_SHORT[] = { {1568, 120}, {0, 50}, {1319, 180} };
+const Note MEL_DOORBELL_SOFT[] = { {784, 250}, {0, 60}, {659, 350} };
+const char* const DOORBELL_TONE_NAMES[DOORBELL_TONE_COUNT] = { "classic", "short", "soft" };
 
 // Lluvia: gotas descendentes
 const Note MEL_RAIN[] = { {1319, 70}, {0, 50}, {988, 70}, {0, 50}, {784, 160} };
@@ -541,6 +890,8 @@ void processBuzzer() {
 // =====================================
 // PANTALLAS
 // =====================================
+constexpr unsigned long CLIMATE_IDLE_MS = 30000;
+unsigned long lastActivityMs = 0;
 Screen screen = SCR_MENU;
 Screen returnScreen = SCR_MENU;     // a donde vuelve SCR_RESULT
 
@@ -586,6 +937,17 @@ char lastUID[2 * MAX_UID_LEN + 1] = "Sin tarjeta";
 char lastName[NAME_LEN + 1] = "--";
 AccessResult lastResult = ACC_NONE;
 
+constexpr uint8_t ACCESS_LOG_SIZE = 12;
+struct AccessEntry {
+    unsigned long timeMs;
+    char uid[2 * MAX_UID_LEN + 1];
+    char name[NAME_LEN + 1];
+    bool granted;
+};
+AccessEntry accessLog[ACCESS_LOG_SIZE];
+uint8_t accessLogNext = 0;
+uint8_t accessLogCount = 0;
+
 // Pantalla de resultado
 bool resultOk = true;
 const char* resultLine1 = "";
@@ -601,6 +963,7 @@ void goScreen(Screen s, unsigned long timeout) {
     }
 
     screen = s;
+    lastActivityMs = millis();
     screenDeadline = timeout ? millis() + timeout : 0;
     lastShownSecond = -1;
     displayDirty = true;
@@ -632,31 +995,32 @@ void showResult(bool ok, const char* l1, const char* l2,
 // =====================================
 // PCA9685: ESCRIBIR REGISTRO
 // =====================================
-void pcaWrite(uint8_t reg, uint8_t value) {
+bool pcaWrite(uint8_t reg, uint8_t value) {
     Wire.beginTransmission(PCA_ADDR);
     Wire.write(reg);
     Wire.write(value);
-    Wire.endTransmission();
+    return Wire.endTransmission() == 0;
 }
 
 // =====================================
 // PCA9685: INICIALIZACION
 // =====================================
-void pcaBegin() {
-    pcaWrite(MODE1, 0x10);
-    pcaWrite(PRESCALE, 121);
-    pcaWrite(MODE2, 0x04);
-    pcaWrite(MODE1, 0x20);
+bool pcaBegin() {
+    const bool sleepWritten = pcaWrite(MODE1, 0x10);
+    const bool prescaleWritten = pcaWrite(PRESCALE, 121);
+    const bool outputsWritten = pcaWrite(MODE2, 0x04);
+    const bool wakeWritten = pcaWrite(MODE1, 0x20);
 
     delay(5);
 
-    pcaWrite(MODE1, 0xA0);
+    const bool restartWritten = pcaWrite(MODE1, 0xA0);
+    return sleepWritten && prescaleWritten && outputsWritten && wakeWritten && restartWritten;
 }
 
 // =====================================
 // CONTROL DEL SERVO
 // =====================================
-void setServo(uint8_t channel, int angle) {
+bool setServo(uint8_t channel, int angle) {
 
     angle = constrain(angle, 0, 180);
 
@@ -677,15 +1041,15 @@ void setServo(uint8_t channel, int angle) {
     Wire.write(ticks & 0xFF);
     Wire.write((ticks >> 8) & 0x0F);
 
-    Wire.endTransmission();
+    return Wire.endTransmission() == 0;
 }
 
 // =====================================
 // ABRIR / CERRAR PUERTA
 // =====================================
-void openDoor(bool automatic) {
+bool openDoor(bool automatic) {
 
-    setServo(SERVO_CH, DOOR_OPEN);
+    if (!setServo(SERVO_CH, DOOR_OPEN)) return false;
 
     doorOpen = true;
     autoClose = automatic;
@@ -694,19 +1058,21 @@ void openDoor(bool automatic) {
 
     displayDirty = true;
 
-    Serial.println("Puerta abierta");
+    serialLog.println("Puerta abierta");
+    return true;
 }
 
-void closeDoor() {
+bool closeDoor() {
 
-    setServo(SERVO_CH, DOOR_CLOSED);
+    if (!setServo(SERVO_CH, DOOR_CLOSED)) return false;
 
     doorOpen = false;
     autoClose = false;
 
     displayDirty = true;
 
-    Serial.println("Puerta cerrada");
+    serialLog.println("Puerta cerrada");
+    return true;
 }
 
 // =====================================
@@ -752,7 +1118,7 @@ void fanHardStop() {
 }
 
 int fanPercent() {
-    return (long)fanCurrent * 100 / 4095;
+    return ((long)fanCurrent * 100 + 2047) / 4095;
 }
 
 void processFan() {
@@ -801,9 +1167,9 @@ void processFan() {
     bool rampDone = (fanCurrent == fanTarget);
 
     if (rampDone) {
-        Serial.print("Ventilador: ");
-        Serial.print(fanPercent());
-        Serial.println(" % (rampa terminada)");
+        serialLog.print("Ventilador: ");
+        serialLog.print(fanPercent());
+        serialLog.println(" % (rampa terminada)");
     }
 
     // Refrescar el menu cada 10 % y SIEMPRE al terminar la rampa
@@ -841,6 +1207,7 @@ void startAlarm() {
     alarmStartTs = millis();
 
     // Evacuacion: abrir la puerta sin cierre automatico y ventilar
+    autoClose = false;
     openDoor(false);
     setFan(true);
 
@@ -851,7 +1218,7 @@ void startAlarm() {
 
     goScreen(SCR_ALARM);
 
-    Serial.println("!!! ALARMA: FUEGO DETECTADO !!!");
+    serialLog.println("!!! ALARMA: FUEGO DETECTADO !!!");
 }
 
 void stopAlarm() {
@@ -863,7 +1230,7 @@ void stopAlarm() {
     stopMelody();
 
     // La puerta queda abierta: se cierra desde el menu
-    Serial.println("Alarma terminada: sin fuego");
+    serialLog.println("Alarma terminada: sin fuego");
 
     // Si mientras tanto saltó la alarma de intruso, retomarla
     if (secState == SEC_ALARM) {
@@ -897,13 +1264,13 @@ void processFlame() {
     // Filtro: confirmar fuego rapido, liberar lento
     if (!flameDetected && flameRaw && stable >= FLAME_CONFIRM_MS) {
         flameDetected = true;
-        Serial.println("Flama: detectada");
+        serialLog.println("Flama: detectada");
         if (screen == SCR_FLAME) displayDirty = true;
     }
 
     if (flameDetected && !flameRaw && stable >= FLAME_CLEAR_MS) {
         flameDetected = false;
-        Serial.println("Flama: normal");
+        serialLog.println("Flama: normal");
         if (screen == SCR_FLAME) displayDirty = true;
     }
 
@@ -946,9 +1313,173 @@ uint8_t ledTestIndex = 0;   // LED encendido en la pantalla de prueba
 bool seqActive = false;
 bool seqTurnOn = true;
 unsigned long seqStart = 0;
+uint8_t seqZones = 0;
+uint32_t seqPreviousColors[NEO_COUNT] = {};
 
-const char* DOORLED_NAMES[DOORLED_COUNT] = { "AUTO", "ON", "OFF" };
-const char* LIGHT_NAMES[LIGHT_COUNT] = { "OFF", "BLANCO", "CALIDO", "ARCOIRIS" };
+const char* DOORLED_NAMES[DOORLED_COUNT] = { "AUTO", "ON", "OFF", "NOCHE", "RGB" };
+const char* LIGHT_NAMES[LIGHT_COUNT] = { "OFF", "BLANCO", "CALIDO", "ARCOIRIS", "AUTO", "RGB" };
+
+enum LightsOverride { LIGHTS_NORMAL, LIGHTS_FORCE_ON, LIGHTS_FORCE_OFF };
+LightsOverride lightsOverride = LIGHTS_NORMAL;
+constexpr unsigned long EXTERIOR_PAUSE_MS = 3000;
+bool exteriorPauseActive = false;
+unsigned long exteriorPauseStarted = 0;
+uint8_t litZones = 0;
+
+uint16_t ldrReading = 0;
+bool ldrDark = false;
+unsigned long ldrSampleTs = 0;
+bool ldrWaitingAfterLedTest = false;
+unsigned long ldrLastLedTestFrame = 0;
+enum class LdrProbe { Idle, Requested, LampsOff };
+LdrProbe ldrProbe = LdrProbe::Idle;
+bool ldrLampFrameLit = false;
+unsigned long ldrProbeTs = 0;
+unsigned long ldrLastProbe = 0;
+constexpr unsigned long LDR_PROBE_SETTLE_MS = 40;
+constexpr unsigned long LDR_PROBE_INTERVAL_MS = 2000;
+bool ldrCaptureDark = false;
+uint16_t ldrDaySample = 0;
+
+void sampleAmbientLight() {
+    uint16_t sum = 0;
+    for (uint8_t i = 0; i < LDR_AVERAGE_SAMPLES; ++i) {
+        sum += analogRead(LDR_PIN);
+    }
+    ldrReading = (sum + LDR_AVERAGE_SAMPLES / 2) / LDR_AVERAGE_SAMPLES;
+    const int span = int(settings.ldrNightReading) - settings.ldrDayReading;
+    if (hasLdrCalibration()) {
+        // Avance desde claro hacia oscuro, en la polaridad medida.
+        const int progress = (int(ldrReading) - settings.ldrDayReading) * 100 / span;
+        ldrDark = ldrDark ? progress > 40 : progress >= 60;
+    } else {
+        const int darkness = LDR_DARK_READS_HIGH ? ldrReading : LDR_ADC_MAX - ldrReading;
+        ldrDark = ldrDark ? darkness > LDR_DAY_THRESHOLD : darkness >= LDR_NIGHT_THRESHOLD;
+    }
+    ldrSampleTs = millis();
+}
+
+bool canProbeAmbientLight() {
+    return !alarmActive && secState == SEC_OFF && !seqActive &&
+           screen != SCR_LDR_CAL && screen != SCR_LED_TEST && !ldrWaitingAfterLedTest &&
+           lightsOverride == LIGHTS_NORMAL &&
+           (settings.ledDoor == DOORLED_NIGHT || settings.ledBack == LIGHT_AUTO);
+}
+
+void processAmbientLight() {
+    const unsigned long now = millis();
+    if (exteriorPauseActive && (lightsOverride != LIGHTS_FORCE_OFF ||
+        now - exteriorPauseStarted >= EXTERIOR_PAUSE_MS)) {
+        exteriorPauseActive = false;
+        if (lightsOverride == LIGHTS_FORCE_OFF) {
+            lightsOverride = LIGHTS_NORMAL;
+            displayDirty = true;
+        }
+    }
+    if (ldrWaitingAfterLedTest) {
+        if (now - ldrLastLedTestFrame < LDR_SAMPLE_MS + LED_FRAME_MS) return;
+        ldrWaitingAfterLedTest = false;
+    }
+    const bool canProbe = canProbeAmbientLight();
+    if (!canProbe) ldrProbe = LdrProbe::Idle;
+    const bool confirming = ldrProbe == LdrProbe::LampsOff;
+    if (ldrProbe == LdrProbe::Requested ||
+        (confirming ? now - ldrProbeTs < LDR_PROBE_SETTLE_MS : now - ldrSampleTs < LDR_SAMPLE_MS)) return;
+
+    const uint16_t previous = ldrReading;
+    const bool wasDark = ldrDark;
+    sampleAmbientLight();
+    if (confirming) {
+        ldrProbe = LdrProbe::Idle;
+        ldrLastProbe = now;
+    } else if (wasDark && !ldrDark && canProbe && ldrLampFrameLit) {
+        // Una lectura clara con las lámparas encendidas necesita confirmación.
+        ldrDark = true;
+        ldrReading = previous;
+        if (now - ldrLastProbe >= LDR_PROBE_INTERVAL_MS) ldrProbe = LdrProbe::Requested;
+        return;
+    }
+    if (ldrDark != wasDark) {
+        exteriorPauseActive = false;
+        lightsOverride = LIGHTS_NORMAL;
+        if (screen == SCR_MENU || screen == SCR_FLAME) displayDirty = true;
+    }
+    if ((screen == SCR_FLAME || screen == SCR_LDR_CAL) && ldrReading != previous) {
+        displayDirty = true;
+    }
+}
+
+// AHT10 en el mismo bus I2C que la OLED y el PCA9685.
+constexpr uint8_t AHT10_ADDR = 0x38;
+constexpr unsigned long AHT10_INTERVAL_MS = 2500;
+enum Aht10State { AHT10_INIT, AHT10_TRIGGER, AHT10_READ };
+Aht10State aht10State = AHT10_INIT;
+unsigned long aht10NextMs = 100; // Tiempo de arranque desde la alimentacion
+bool aht10Valid = false;
+const char* aht10BootStatus = nullptr;
+float aht10Temperature = 0;
+float aht10Humidity = 0;
+
+bool sendAht10(uint8_t command, uint8_t argument) {
+    Wire.beginTransmission(AHT10_ADDR);
+    Wire.write(command);
+    Wire.write(argument);
+    Wire.write(uint8_t(0));
+    return Wire.endTransmission() == 0;
+}
+
+void processAht10() {
+    const unsigned long now = millis();
+    if (int32_t(now - aht10NextMs) < 0) {
+        return;
+    }
+
+    switch (aht10State) {
+        case AHT10_INIT:
+            if (sendAht10(0xE1, 0x08)) {
+                aht10State = AHT10_TRIGGER;
+                aht10NextMs = now + 20;
+                return;
+            }
+            break;
+        case AHT10_TRIGGER:
+            if (sendAht10(0xAC, 0x33)) {
+                aht10State = AHT10_READ;
+                aht10NextMs = now + 100;
+                return;
+            }
+            break;
+        case AHT10_READ:
+            if (Wire.requestFrom(AHT10_ADDR, uint8_t(6)) == 6) {
+                uint8_t data[6];
+                for (uint8_t& value : data) {
+                    value = Wire.read();
+                }
+                // Bit 7 = ocupado, bit 3 = calibrado.
+                if ((data[0] & 0x88) == 0x08) {
+                    const uint32_t humidity = (uint32_t(data[1]) << 12) |
+                                              (uint32_t(data[2]) << 4) | (data[3] >> 4);
+                    const uint32_t temperature = (uint32_t(data[3] & 0x0F) << 16) |
+                                                 (uint32_t(data[4]) << 8) | data[5];
+                    aht10Humidity = humidity * (100.0f / 1048576.0f);
+                    aht10Temperature = temperature * (200.0f / 1048576.0f) - 50.0f;
+                    aht10Valid = true;
+                    if (!aht10BootStatus) aht10BootStatus = "ok";
+                    aht10State = AHT10_TRIGGER;
+                    aht10NextMs = now + AHT10_INTERVAL_MS;
+                    if (screen == SCR_FLAME || screen == SCR_CLIMATE_IDLE) displayDirty = true;
+                    return;
+                }
+            }
+            break;
+    }
+
+    if (aht10Valid && (screen == SCR_FLAME || screen == SCR_CLIMATE_IDLE)) displayDirty = true;
+    aht10Valid = false;
+    if (!aht10BootStatus) aht10BootStatus = "no_valid_reading";
+    aht10State = AHT10_INIT;
+    aht10NextMs = now + AHT10_INTERVAL_MS;
+}
 
 // Destello temporal en el LED de la puerta (acceso, error, guardado)
 void ledFlash(uint32_t color, unsigned long ms) {
@@ -978,18 +1509,25 @@ uint8_t breathe(unsigned long periodMs) {
 }
 
 // Color de una luz de iluminacion (interior / atras)
-uint32_t lightColor(uint8_t mode, uint16_t hueOffset) {
+constexpr uint8_t savedRgbSlot(uint8_t led) {
+    // La EEPROM conserva los colores en el orden interior, puerta, trasero.
+    return led == LED_DOOR ? 1 : led == LED_BACK ? 2 : 0;
+}
+
+
+uint32_t lightColor(uint8_t mode, uint16_t hueOffset, uint8_t led) {
 
     switch (mode) {
         case LIGHT_WHITE:   return C_WHITE;
         case LIGHT_WARM:    return C_WARM;
+        case LIGHT_RGB:     return settings.ledRgb[savedRgbSlot(led)];
         case LIGHT_RAINBOW:
             return pixels.gamma32(pixels.ColorHSV(rainbowHue + hueOffset));
         default:            return C_OFF;
     }
 }
 
-// LED 0: indicador de la puerta
+// Indicador de la puerta
 uint32_t doorLedColor() {
 
     // Vigilancia: siempre visible, aunque el LED este en OFF
@@ -1001,7 +1539,7 @@ uint32_t doorLedColor() {
         return (millis() / 150) % 2 ? C_ORANGE : C_OFF;    // parpadeo rapido
     }
 
-    if (settings.ledDoor == DOORLED_OFF) {
+    if (settings.ledDoor == DOORLED_OFF && lightsOverride != LIGHTS_FORCE_ON) {
         return C_OFF;
     }
 
@@ -1017,7 +1555,8 @@ uint32_t doorLedColor() {
         return scaleColor(C_CYAN, breathe(1200));
     }
 
-    if (settings.ledDoor == DOORLED_ON) {
+    if (lightsOverride == LIGHTS_FORCE_ON ||
+        (lightsOverride == LIGHTS_NORMAL && settings.ledDoor == DOORLED_ON)) {
         return C_WHITE;
     }
 
@@ -1026,18 +1565,43 @@ uint32_t doorLedColor() {
         return scaleColor(C_RED, breathe(3000));
     }
 
+    if (lightsOverride == LIGHTS_FORCE_OFF) {
+        return C_OFF;
+    }
+
+    if (settings.ledDoor == DOORLED_NIGHT) {
+        return ldrDark ? C_WARM : C_OFF;
+    }
+
+    if (settings.ledDoor == DOORLED_RGB) {
+        return settings.ledRgb[savedRgbSlot(LED_DOOR)];
+    }
+
     // AUTO: verde abierta, azul respirando cerrada
     return doorOpen ? C_GREEN : scaleColor(C_BLUE, breathe(3000));
 }
 
+struct SerialDiagnostic {
+    unsigned long started = 0;
+    unsigned long duration = 0;
+    bool fromUart = false;
+
+    bool active(unsigned long now) {
+        if (now - started >= duration) duration = 0;
+        return duration != 0;
+    }
+};
+
+SerialDiagnostic serialLedTest;
+SerialDiagnostic serialOledTest;
+constexpr size_t OLED_MESSAGE_LENGTH = 60;
+char serialOledMessage[OLED_MESSAGE_LENGTH + 1] = {};
+bool serialOledNeedsRedraw = false;
+uint8_t serialLedIndex = LED_INSIDE;
+
 void processLeds() {
 
     if (millis() - ledFrameTs < LED_FRAME_MS) {
-        return;
-    }
-
-    // NeoPixel suspende interrupciones al enviar datos. Esperar el hueco IR.
-    if (!IrReceiver.isIdle()) {
         return;
     }
 
@@ -1046,6 +1610,7 @@ void processLeds() {
     // Alarma de fuego: los 3 LED a maximo brillo, rojo/naranja alternado
     if (alarmActive) {
 
+        ldrProbe = LdrProbe::Idle;
         pixels.setBrightness(255);
 
         bool phase = (millis() / 150) % 2;
@@ -1061,6 +1626,7 @@ void processLeds() {
     // Intruso: los 3 LED rojo/azul alternado (tipo patrulla)
     if (secState == SEC_ALARM) {
 
+        ldrProbe = LdrProbe::Idle;
         pixels.setBrightness(255);
 
         bool phase = (millis() / 200) % 2;
@@ -1073,17 +1639,28 @@ void processLeds() {
         return;
     }
 
-    // Prueba: un solo LED encendido a la vez, colores fuertes
-    if (screen == SCR_LED_TEST) {
-
+    static bool assemblyLedActive = false;
+    const bool usbTest = serialLedTest.active(ledFrameTs);
+    if (usbTest || screen == SCR_LED_TEST) {
+        ldrProbe = LdrProbe::Idle;
+        const uint32_t colors[] = { C_RED, C_GREEN, C_BLUE };
+        const unsigned long phaseTime = usbTest ? ledFrameTs - serialLedTest.started : ledFrameTs;
+        const uint8_t led = usbTest ? serialLedIndex : ledTestIndex;
         pixels.setBrightness(128);
         pixels.clear();
-
-        const uint32_t colors[3] = { C_RED, C_GREEN, C_BLUE };
-        uint8_t color = (millis() / 400) % 3;
-
-        pixels.setPixelColor(ledTestIndex, colors[color]);
+        pixels.setPixelColor(led, colors[(phaseTime / 400) % 3]);
         pixels.show();
+        if (assemblyTest) assemblyLedActive = true;
+        ldrLastLedTestFrame = ledFrameTs;
+        ldrWaitingAfterLedTest = true;
+        return;
+    }
+    if (assemblyTest) {
+        if (assemblyLedActive) {
+            pixels.clear();
+            pixels.show();
+            assemblyLedActive = false;
+        }
         return;
     }
 
@@ -1099,33 +1676,55 @@ void processLeds() {
     }
 
     pixels.setPixelColor(LED_DOOR,  doorLedColor());
-    pixels.setPixelColor(LED_INSIDE, lightColor(inside, 0));
-    pixels.setPixelColor(LED_BACK,   lightColor(settings.ledBack, 21845));
+    pixels.setPixelColor(LED_INSIDE, lightColor(inside, 0, LED_INSIDE));
+    if (lightsOverride != LIGHTS_NORMAL) {
+        const uint32_t color = lightsOverride == LIGHTS_FORCE_ON ? C_WHITE : C_OFF;
+        pixels.setPixelColor(LED_INSIDE, color);
+        pixels.setPixelColor(LED_BACK, color);
+    } else {
+        const uint8_t back = settings.ledBack == LIGHT_AUTO
+                           ? (ldrDark ? LIGHT_WARM : LIGHT_OFF)
+                           : settings.ledBack;
+        pixels.setPixelColor(LED_BACK, lightColor(back, 21845, LED_BACK));
+    }
 
-    // Secuencia: cada paso enciende (o apaga) un LED mas
+    // Encender de puerta a atrás y apagar en sentido inverso.
     if (seqActive) {
-
-        unsigned long step = (millis() - seqStart) / SEQ_STEP_MS;
-
-        if (step >= NEO_COUNT) {
+        const unsigned long step = (ledFrameTs - seqStart) / SEQ_STEP_MS;
+        if (step >= NEO_COUNT || !seqZones) {
             seqActive = false;
         } else {
-            for (int i = 0; i < NEO_COUNT; i++) {
-                if (seqTurnOn) {
-                    // Encender en orden 0, 1, 2: los que faltan siguen apagados
-                    if ((unsigned long)i > step) {
-                        pixels.setPixelColor(i, C_OFF);
-                    }
-                } else {
-                    // Apagar en orden 2, 1, 0: los que faltan siguen en blanco
-                    if (step < (unsigned long)(NEO_COUNT - 1 - i)) {
-                        pixels.setPixelColor(i, C_WHITE);
-                    }
+            for (uint8_t i = 0; i < NEO_COUNT; ++i) {
+                const uint8_t led = LED_SEQUENCE_ORDER[i];
+                if (!(seqZones & (1U << led)) || (led == LED_DOOR && secState != SEC_OFF)) continue;
+
+                if (seqTurnOn && i > step) {
+                    pixels.setPixelColor(led, C_OFF);
+                } else if (!seqTurnOn && step < static_cast<unsigned long>(NEO_COUNT - 1 - i)) {
+                    pixels.setPixelColor(led, seqPreviousColors[led]);
                 }
             }
         }
     }
 
+    // Evitar que las luces exteriores alteren la calibracion.
+    if (screen == SCR_LDR_CAL) {
+        pixels.setPixelColor(LED_BACK, C_OFF);
+        if (secState == SEC_OFF) {
+            pixels.setPixelColor(LED_DOOR, C_OFF);
+        }
+    }
+    litZones = (pixels.getPixelColor(LED_INSIDE) ? 1U : 0U) |
+               (pixels.getPixelColor(LED_DOOR) ? 2U : 0U) |
+               (pixels.getPixelColor(LED_BACK) ? 4U : 0U);
+    ldrLampFrameLit = litZones != 0;
+    if (ldrProbe != LdrProbe::Idle && canProbeAmbientLight()) {
+        pixels.clear();
+        if (ldrProbe == LdrProbe::Requested) {
+            ldrProbeTs = ledFrameTs;
+            ldrProbe = LdrProbe::LampsOff;
+        }
+    }
     pixels.show();
 }
 
@@ -1147,7 +1746,7 @@ void securityArm() {
     secTs = millis();
     secLastShown = -1;
     goScreen(SCR_SECURITY);
-    Serial.println("Vigilancia: armando, sal de la casa");
+    serialLog.println("Vigilancia: armando, sal de la casa");
 }
 
 void securityDisarm() {
@@ -1159,13 +1758,13 @@ void securityDisarm() {
         stopMelody();
     }
 
-    Serial.println("Vigilancia: desarmada");
+    serialLog.println("Vigilancia: desarmada");
 }
 
 void startIntrusion() {
 
     secState = SEC_ALARM;
-    Serial.println("!!! ALARMA: INTRUSO !!!");
+    serialLog.println("!!! ALARMA: INTRUSO !!!");
 
     // Si hay fuego, esa alarma tiene prioridad en pantalla y sonido
     if (!alarmActive) {
@@ -1189,7 +1788,7 @@ void processSecurity() {
             if (r == 0) {
                 secState = SEC_ARMED;
                 playMelody(MELODY(MEL_SAVED), true);
-                Serial.println("Vigilancia: ARMADA");
+                serialLog.println("Vigilancia: ARMADA");
                 if (screen == SCR_SECURITY) goScreen(SCR_MENU);
             }
             break;
@@ -1224,14 +1823,6 @@ void processSecurity() {
 // =====================================
 // SENSOR DE LLUVIA
 // =====================================
-long lastIrCmd = -1;            // ultimo comando IR valido (-1 = ninguno)
-uint16_t lastIrAddress = 0;
-bool lastIrRepeat = false;
-unsigned long irFrameCount = 0;
-bool irFrameUnrecognized = false;
-unsigned int irRawSamples = 0;
-bool irRawOverflow = false;
-
 bool rainRaw = false;           // lectura actual
 bool rainDetected = false;      // lectura filtrada
 unsigned long rainChangeTs = 0;
@@ -1256,7 +1847,7 @@ void onRainStart() {
     if (doorOpen) {
         closeDoor();
         closed = true;
-        Serial.println("Lluvia: puerta cerrada");
+        serialLog.println("Lluvia: puerta cerrada");
     }
 
     // No tapar la pantalla de movimiento / intruso
@@ -1288,14 +1879,14 @@ void processRain() {
 
     if (!rainDetected && rainRaw && stable >= RAIN_CONFIRM_MS) {
         rainDetected = true;
-        Serial.println("Lluvia: detectada");
+        serialLog.println("Lluvia: detectada");
         onRainStart();
         if (screen == SCR_FLAME) displayDirty = true;
     }
 
     if (rainDetected && !rainRaw && stable >= RAIN_CLEAR_MS) {
         rainDetected = false;
-        Serial.println("Lluvia: paro");
+        serialLog.println("Lluvia: paro");
         if (screen == SCR_FLAME) displayDirty = true;
     }
 }
@@ -1322,11 +1913,12 @@ void ringDoorbell() {
         return;
     }
 
+    if (screen == SCR_CLIMATE_IDLE) goScreen(SCR_MENU);
     hasRung = true;
     lastRingTs = millis();
     ringCount++;
 
-    Serial.println("Timbre: ding-dong");
+    serialLog.println("Timbre: ding-dong");
 
     Screen back = (screen == SCR_RESULT) ? returnScreen : screen;
 
@@ -1335,7 +1927,11 @@ void ringDoorbell() {
     resultShowUid = false;
 
     // El timbre suena aunque el sonido de la interfaz este apagado
-    playMelody(MELODY(MEL_DOORBELL), true);
+    switch (settings.doorbellTone) {
+        case 1: playMelody(MELODY(MEL_DOORBELL_SHORT), true); break;
+        case 2: playMelody(MELODY(MEL_DOORBELL_SOFT), true); break;
+        default: playMelody(MELODY(MEL_DOORBELL), true); break;
+    }
 
     // LED de la puerta en blanco mientras suena
     ledFlash(C_WHITE, 2000);
@@ -1368,19 +1964,36 @@ void processTouch() {
 // =====================================
 // LAS 3 LUCES A LA VEZ
 // =====================================
-bool anyLightOn() {
-    return settings.ledDoor == DOORLED_ON ||
-           settings.ledInside != LIGHT_OFF ||
-           settings.ledBack != LIGHT_OFF;
+void enableExteriorAuto() {
+    settings.ledDoor = DOORLED_NIGHT;
+    settings.ledBack = LIGHT_AUTO;
+    exteriorPauseActive = false;
+    lightsOverride = LIGHTS_NORMAL;
+    saveSettings();
 }
 
-// Si alguna esta encendida, apaga las 3; si no, enciende las 3 en blanco.
-// La puerta vuelve a AUTO al apagar para seguir indicando el acceso.
+bool anyLightOn() {
+    if (lightsOverride != LIGHTS_NORMAL) {
+        return lightsOverride == LIGHTS_FORCE_ON;
+    }
+    return settings.ledDoor == DOORLED_ON ||
+           (settings.ledDoor == DOORLED_NIGHT && ldrDark) ||
+           (settings.ledDoor == DOORLED_RGB && settings.ledRgb[savedRgbSlot(LED_DOOR)] != C_OFF) ||
+           lightColor(settings.ledInside, 0, LED_INSIDE) != C_OFF ||
+           (settings.ledBack == LIGHT_AUTO ? ldrDark :
+            lightColor(settings.ledBack, 21845, LED_BACK) != C_OFF);
+}
+
+// Con el fotoresistor activo, la orden manual dura hasta el cambio de luz.
 void toggleAllLights() {
 
+    exteriorPauseActive = false;
     bool turnOn = !anyLightOn();
+    const bool temporary = settings.ledDoor == DOORLED_NIGHT || settings.ledBack == LIGHT_AUTO;
 
-    if (turnOn) {
+    if (temporary) {
+        lightsOverride = turnOn ? LIGHTS_FORCE_ON : LIGHTS_FORCE_OFF;
+    } else if (turnOn) {
         settings.ledDoor   = DOORLED_ON;
         settings.ledInside = LIGHT_WHITE;
         settings.ledBack   = LIGHT_WHITE;
@@ -1391,19 +2004,23 @@ void toggleAllLights() {
     }
 
     welcomeUntil = 0;
-    saveSettings();
+    if (!temporary) saveSettings();
 
-    Serial.println(turnOn ? "Luces: las 3 encendidas" : "Luces: las 3 apagadas");
+    serialLog.println(turnOn ? "Luces: las 3 encendidas" : "Luces: las 3 apagadas");
 
     Screen back = (screen == SCR_RESULT) ? returnScreen : screen;
 
     showResult(true, "LUCES", turnOn ? "ENCENDIDAS" : "APAGADAS",
-               "Mantener: cambiar", back, 1200);
+               temporary ? "Hasta cambio de luz" : "Mantener: cambiar", back, 1200);
 
     resultShowUid = false;
 
     // Arrancar la secuencia (sin el destello de "guardado" en la puerta)
     flashUntil = 0;
+    for (uint8_t led = 0; led < NEO_COUNT; ++led) {
+        seqPreviousColors[led] = pixels.getPixelColor(led);
+    }
+    seqZones = (1U << NEO_COUNT) - 1;
     seqActive = true;
     seqTurnOn = turnOn;
     seqStart = millis();
@@ -1455,7 +2072,7 @@ int enabledCount() {
 }
 
 // Create
-int addCard(const uint8_t* uid, uint8_t len) {
+int addCardWithOptions(const uint8_t* uid, uint8_t len, const char* name, bool enabled) {
 
     if (settings.cardCount >= MAX_CARDS) {
         return -1;
@@ -1467,7 +2084,13 @@ int addCard(const uint8_t* uid, uint8_t len) {
     memset(&c, 0, sizeof(c));
     c.len = len;
     memcpy(c.uid, uid, len);
-    c.enabled = 1;
+    c.enabled = enabled;
+
+    if (name) {
+        strcpy(c.name, name);
+        saveSettings();
+        return i;
+    }
 
     // Primer nombre TARJn que no este en uso
     char candidate[NAME_LEN + 1];
@@ -1495,6 +2118,10 @@ int addCard(const uint8_t* uid, uint8_t len) {
     saveSettings();
 
     return i;
+}
+
+int addCard(const uint8_t* uid, uint8_t len) {
+    return addCardWithOptions(uid, len, nullptr, true);
 }
 
 // Update (UID)
@@ -1664,11 +2291,11 @@ void mainLabel(int item, char* buf, size_t size) {
             snprintf(buf, size, "Vigilancia: %s", st[secState]);
             break;
         }
+        case M_LDR_CAL:
+            snprintf(buf, size, "Calibrar luces");
+            break;
         case M_FLAME_VIEW:
             snprintf(buf, size, "Ver sensores");
-            break;
-        case M_IR_VIEW:
-            snprintf(buf, size, "Control NEC");
             break;
         case M_RAIN:
             snprintf(buf, size, "Aviso lluvia: %s",
@@ -1700,6 +2327,9 @@ void mainLabel(int item, char* buf, size_t size) {
             break;
         case M_LED_BACK:
             snprintf(buf, size, "Atras: %s", LIGHT_NAMES[settings.ledBack]);
+            break;
+        case M_LED_EXTERIOR_AUTO:
+            snprintf(buf, size, "Activar luz AUTO");
             break;
         case M_LED_BRIGHT:
             snprintf(buf, size, "Brillo: %u%%",
@@ -2015,6 +2645,41 @@ void printState(int x, int y, const char* text, bool active) {
     display.setTextColor(SSD1306_WHITE);
 }
 
+void drawLightCalibration() {
+    drawHeader("Calibrar luces");
+    display.setCursor(0, 15);
+    display.print(ldrCaptureDark ? "Cubre el sensor" : "Ilumina el sensor");
+    display.setCursor(0, 30);
+    display.print("Lectura A0: ");
+    display.print(ldrReading);
+    if (ldrCaptureDark) {
+        display.setCursor(0, 41);
+        display.print("Claro medido: ");
+        display.print(ldrDaySample);
+    }
+    drawFooter(ldrCaptureDark ? "Pulsa: guardar" : "Pulsa: medir claro");
+    display.display();
+}
+
+void drawClimateIdle() {
+    drawHeader("Temperatura");
+    if (aht10Valid) {
+        display.setTextSize(2);
+        display.setCursor(8, 17);
+        display.print(aht10Temperature, 1);
+        display.print(" C");
+        display.setTextSize(1);
+        display.setCursor(8, 40);
+        display.print("Humedad ");
+        display.print(aht10Humidity, 1);
+        display.print(" %");
+    } else {
+        printCentered("AHT10: sin lectura", 28, 1);
+    }
+    drawFooter("Gira o pulsa: menu");
+    display.display();
+}
+
 void drawFlame() {
 
     drawHeader("Sensores");
@@ -2024,78 +2689,43 @@ void drawFlame() {
     display.print("Flama  D7:");
     printState(64, 12, flameRaw ? "FUEGO" : "normal", flameRaw);
 
-    // PIR (D6)
+    // Fotoresistor (A0)
+    char light[22];
+    const bool doorAuto = settings.ledDoor == DOORLED_NIGHT;
+    const bool backAuto = settings.ledBack == LIGHT_AUTO;
+    const char* mode = lightsOverride != LIGHTS_NORMAL ? "TEMP" :
+                       doorAuto && backAuto ? "AUTO" :
+                       doorAuto || backAuto ? "MIX" : "MAN";
+    snprintf(light, sizeof(light), "A0:%4u %s %s",
+             static_cast<unsigned>(ldrReading), ldrDark ? "OSCURO" : "CLARO", mode);
     display.setCursor(0, 20);
-    display.print("PIR    D6:");
-
-    printState(64, 20, "OFF", false);
+    display.print(light);
 
     // Lluvia (D8)
     display.setCursor(0, 28);
     display.print("Lluvia D8:");
     printState(64, 28, rainRaw ? "MOJADO" : "seco", rainRaw);
 
-    // Boton tactil (A5)
+    // Boton tactil (A5) y total de timbres
     display.setCursor(0, 36);
-    display.print("Toque  A5:");
-    printState(64, 36, touchStable ? "TOCANDO" : "libre", touchStable);
-
-    // Ultimo boton IR (D9) y timbres
-    char line[22];
-    char ir[7];
-
-    if (lastIrCmd >= 0) {
-        snprintf(ir, sizeof(ir), "0x%02lX", static_cast<unsigned long>(lastIrCmd));
-    } else {
-        snprintf(ir, sizeof(ir), "--");
-    }
-
-    snprintf(line, sizeof(line), "IR:%s Tim:%lu", ir, ringCount);
+    display.print("Toque:");
+    printState(36, 36, touchStable ? "SI" : "NO", touchStable);
+    display.setCursor(54, 36);
+    display.print("T:");
+    display.print(ringCount);
 
     display.setCursor(0, 44);
-    display.print(line);
-
-    drawFooter("Pulsa para volver");
-
-    display.display();
-}
-
-void drawIr() {
-
-    drawHeader("Control NEC");
-
-    if (irFrameUnrecognized) {
-        char line[22];
-        snprintf(line, sizeof(line), "Crudo: %u muestras", irRawSamples);
-        display.setCursor(0, 16);
-        display.print(irRawOverflow ? "Captura desbordada" : line);
-        display.setCursor(0, 28);
-        display.print("Monitor serie");
-    } else if (lastIrCmd < 0) {
-        display.setCursor(0, 16);
-        display.print("Esperando senal IR");
-        display.setCursor(0, 28);
-        display.print("Apunta a D9 y pulsa");
+    if (aht10Valid) {
+        display.print(aht10Temperature, 1);
+        display.print(" C  ");
+        display.print(aht10Humidity, 1);
+        display.print(" %HR");
     } else {
-        char line[22];
-
-        snprintf(line, sizeof(line), "Direccion: 0x%04X",
-                 static_cast<unsigned>(lastIrAddress));
-        display.setCursor(0, 16);
-        display.print(line);
-
-        snprintf(line, sizeof(line), "Comando: 0x%02lX",
-                 static_cast<unsigned long>(lastIrCmd));
-        display.setCursor(0, 28);
-        display.print(line);
-
-        display.setCursor(0, 40);
-        snprintf(line, sizeof(line), "%s #%lu",
-                 lastIrRepeat ? "Rep." : "Pulso", irFrameCount);
-        display.print(line);
+        display.print("AHT10: sin lectura");
     }
 
     drawFooter("Pulsa para volver");
+
     display.display();
 }
 
@@ -2196,8 +2826,6 @@ void drawLedTest() {
 
     drawHeader("Probar LEDs");
 
-    const char* names[NEO_COUNT] = { "Puerta", "Interior", "Atras" };
-
     display.setTextSize(2);
     display.setCursor(4, 16);
     display.print("LED ");
@@ -2205,7 +2833,8 @@ void drawLedTest() {
     display.setTextSize(1);
 
     display.setCursor(4, 36);
-    display.print(names[ledTestIndex]);
+    display.print(ledTestIndex == LED_DOOR ? "Puerta" :
+                  ledTestIndex == LED_INSIDE ? "Interior" : "Atras");
     display.print(" (R/G/B)");
 
     // Marcadores 0 1 2
@@ -2321,8 +2950,8 @@ void saveName() {
 
     saveSettings();
 
-    Serial.print("Tarjeta renombrada: ");
-    Serial.println(c.name);
+    serialLog.print("Tarjeta renombrada: ");
+    serialLog.println(c.name);
 
     playMelody(MELODY(MEL_SAVED));
     goScreen(SCR_CARD_ACTIONS);
@@ -2340,21 +2969,25 @@ void executeMenuItem(int item) {
             break;
 
         case M_LED_DOOR:
-            // AUTO -> ON -> OFF
+            // AUTO -> ON -> OFF -> NOCHE -> RGB
+            lightsOverride = LIGHTS_NORMAL;
             settings.ledDoor = (settings.ledDoor + 1) % DOORLED_COUNT;
             saveSettings();
             playMelody(MELODY(MEL_SELECT));
             break;
 
         case M_LED_INSIDE:
-            // OFF -> BLANCO -> CALIDO -> ARCOIRIS
+            // OFF -> BLANCO -> CALIDO -> ARCOIRIS -> RGB
+            lightsOverride = LIGHTS_NORMAL;
             settings.ledInside = (settings.ledInside + 1) % LIGHT_COUNT;
+            if (settings.ledInside == LIGHT_AUTO) settings.ledInside = LIGHT_RGB;
             welcomeUntil = 0;   // el usuario manda sobre la bienvenida
             saveSettings();
             playMelody(MELODY(MEL_SELECT));
             break;
 
         case M_LED_BACK:
+            lightsOverride = LIGHTS_NORMAL;
             settings.ledBack = (settings.ledBack + 1) % LIGHT_COUNT;
             saveSettings();
             playMelody(MELODY(MEL_SELECT));
@@ -2382,19 +3015,20 @@ void executeMenuItem(int item) {
             goScreen(SCR_LAST);
             return;
 
+        case M_LDR_CAL:
+            ldrCaptureDark = false;
+            goScreen(SCR_LDR_CAL);
+            return;
+
         case M_FLAME_VIEW:
             playMelody(MELODY(MEL_SELECT));
             goScreen(SCR_FLAME);
             return;
 
-        case M_IR_VIEW:
-            goScreen(SCR_IR);
-            return;
-
         case M_FLAME_ALARM:
             settings.flameOff = !settings.flameOff;
             saveSettings();
-            Serial.println(settings.flameOff ? "Alarma de fuego desactivada"
+            serialLog.println(settings.flameOff ? "Alarma de fuego desactivada"
                                              : "Alarma de fuego activada");
             playMelody(MELODY(MEL_SELECT));
             break;
@@ -2402,7 +3036,7 @@ void executeMenuItem(int item) {
         case M_FAN:
             fanManual = !fanManual;
             setFan(fanManual || alarmActive);
-            Serial.println(fanManual ? "Ventilador: arranque suave"
+            serialLog.println(fanManual ? "Ventilador: arranque suave"
                                      : "Ventilador: paro suave");
             playMelody(MELODY(MEL_SELECT));
             break;
@@ -2437,9 +3071,15 @@ void executeMenuItem(int item) {
             toggleAllLights();
             return;
 
+        case M_LED_EXTERIOR_AUTO:
+            enableExteriorAuto();
+            showResult(true, "AUTO", "ACTIVO", "Puerta y atras", SCR_MENU);
+            resultShowUid = false;
+            return;
+
         case M_LED_TEST:
             ledTestIndex = 0;
-            Serial.println("Prueba LEDs: LED 0");
+            serialLog.println("Prueba LEDs: LED 0");
             playMelody(MELODY(MEL_SELECT));
             goScreen(SCR_LED_TEST);
             return;
@@ -2521,8 +3161,8 @@ void executeAction() {
         case A_TOGGLE:
             c.enabled = !c.enabled;
             saveSettings();
-            Serial.print(c.name);
-            Serial.println(c.enabled ? " activada" : " desactivada");
+            serialLog.print(c.name);
+            serialLog.println(c.enabled ? " activada" : " desactivada");
             if (c.enabled) {
                 playMelody(MELODY(MEL_SAVED));
             } else {
@@ -2560,11 +3200,11 @@ void executeConfirm() {
 
     if (confirmAction == CONF_DELETE_ALL) {
         deleteAllCards();
-        Serial.println("Tarjetas borradas");
+        serialLog.println("Tarjetas borradas");
         cardsList = {0, 0};
     } else {
-        Serial.print("Tarjeta eliminada: ");
-        Serial.println(settings.cards[selectedCard].name);
+        serialLog.print("Tarjeta eliminada: ");
+        serialLog.println(settings.cards[selectedCard].name);
         deleteCard(selectedCard);
         cardsList.index = min(selectedCard, cardsListCount() - 1);
     }
@@ -2615,21 +3255,43 @@ void onPress() {
             goScreen(returnScreen);
             break;
 
+        case SCR_LDR_CAL: {
+            sampleAmbientLight();
+            if (!ldrCaptureDark) {
+                ldrDaySample = ldrReading;
+                ldrCaptureDark = true;
+                displayDirty = true;
+            } else {
+                char readings[22];
+                snprintf(readings, sizeof(readings), "A0 C:%u O:%u",
+                         unsigned(ldrDaySample), unsigned(ldrReading));
+                serialLog.println(readings);
+                if (abs(int(ldrReading) - ldrDaySample) < LDR_MIN_SPAN) {
+                    ldrCaptureDark = false;
+                    showResult(false, "POCO", "CAMBIO", readings, SCR_LDR_CAL);
+                } else {
+                    settings.ldrDayReading = ldrDaySample;
+                    settings.ldrNightReading = ldrReading;
+                    settings.ldrCalMagic = LDR_CAL_MAGIC;
+                    enableExteriorAuto();
+                    sampleAmbientLight();
+                    showResult(true, "AUTO", "ACTIVO", readings, SCR_MENU);
+                }
+            }
+            break;
+        }
+
         case SCR_LAST:
         case SCR_FLAME:
         case SCR_LED_TEST:
             goScreen(SCR_MENU);
             break;
 
-        case SCR_IR:
-            goScreen(secState == SEC_ENTRY ? SCR_SECURITY : SCR_MENU);
-            break;
-
         case SCR_ALARM:
             if (!alarmSilenced) {
                 alarmSilenced = true;
                 stopMelody();
-                Serial.println("Sirena silenciada");
+                serialLog.println("Sirena silenciada");
                 displayDirty = true;
             }
             break;
@@ -2646,7 +3308,7 @@ void onPress() {
                 // Cancelar antes de que quede armada
                 secState = SEC_OFF;
                 playMelody(MELODY(MEL_CLOSE));
-                Serial.println("Vigilancia: cancelada");
+                serialLog.println("Vigilancia: cancelada");
                 goScreen(SCR_MENU);
             } else if (secState == SEC_OFF || secState == SEC_ARMED) {
                 goScreen(SCR_MENU);
@@ -2657,9 +3319,9 @@ void onPress() {
         case SCR_FAN_SPEED:
             settings.fanSpeed = fanSpeedEdit;
             saveSettings();
-            Serial.print("Velocidad ventilador guardada: ");
-            Serial.print(settings.fanSpeed);
-            Serial.println(" %");
+            serialLog.print("Velocidad ventilador guardada: ");
+            serialLog.print(settings.fanSpeed);
+            serialLog.println(" %");
             playMelody(MELODY(MEL_SAVED));
             goScreen(SCR_MENU);
             break;
@@ -2706,8 +3368,8 @@ void onRotate(int dir) {
 
         case SCR_LED_TEST:
             ledTestIndex = (ledTestIndex + dir + NEO_COUNT) % NEO_COUNT;
-            Serial.print("Prueba LEDs: LED ");
-            Serial.println(ledTestIndex);
+            serialLog.print("Prueba LEDs: LED ");
+            serialLog.println(ledTestIndex);
             break;
 
         case SCR_EDIT_TIME:
@@ -2747,6 +3409,14 @@ void processEncoder() {
 
     interrupts();
 
+    if (delta != 0) {
+        lastActivityMs = millis();
+        if (screen == SCR_CLIMATE_IDLE) {
+            goScreen(SCR_MENU);
+            encoderAccumulator = 0;
+            delta = 0;
+        }
+    }
     encoderAccumulator += delta;
 
     while (encoderAccumulator >= ENC_STEPS) {
@@ -2778,6 +3448,11 @@ void processEncoder() {
                 // Se presiona: esperar para saber si es corta o larga
                 pressStart = millis();
                 longPressFired = false;
+                lastActivityMs = pressStart;
+                if (screen == SCR_CLIMATE_IDLE) {
+                    goScreen(SCR_MENU);
+                    longPressFired = true; // Consumir la pulsacion que despierta la pantalla.
+                }
 
                 // En la alarma se responde al instante (silenciar)
                 if (screen == SCR_ALARM) {
@@ -2792,147 +3467,16 @@ void processEncoder() {
         }
     }
 
-    // Pulsacion larga: las 3 luces
+    // Pulsacion larga: salir de la calibracion o conmutar las 3 luces.
     if (buttonStable == LOW && !longPressFired &&
         millis() - pressStart >= LONG_PRESS_MS) {
 
         longPressFired = true;
-        toggleAllLights();
-    }
-}
-
-// =====================================
-// CONTROL REMOTO IR
-// =====================================
-
-// Recupera NEC clasico con los 32 bits y una cabecera ausente o fragmentada.
-bool recoverNec(uint16_t& address, uint16_t& command) {
-    const auto& data = IrReceiver.decodedIRData;
-    if (data.protocol != UNKNOWN ||
-        (data.flags & IRDATA_FLAGS_WAS_OVERFLOW)) {
-        return false;
-    }
-
-    const auto& ticks = IrReceiver.irparams.rawbuf;
-    uint8_t firstBit = 1;
-    if (data.rawlen == 70) {
-        const unsigned int headerMark = (ticks[1] + ticks[3]) * MICROS_PER_TICK;
-        const unsigned int interruption = ticks[2] * MICROS_PER_TICK;
-        const unsigned int headerSpace = ticks[4] * MICROS_PER_TICK;
-        if (headerMark < 7500 || headerMark > 10500 ||
-            interruption > 650 || headerSpace < 3500 || headerSpace > 5500) {
-            return false;
+        if (screen == SCR_LDR_CAL) {
+            goScreen(SCR_MENU);
+        } else {
+            toggleAllLights();
         }
-        firstBit = 5;
-    } else if (data.rawlen != 66) {
-        return false;
-    }
-
-    uint32_t bits = 0;
-    for (uint8_t bit = 0; bit < 32; ++bit) {
-        const uint8_t index = firstBit + bit * 2;
-        const unsigned int mark = ticks[index] * MICROS_PER_TICK;
-        const unsigned int period = mark + ticks[index + 1] * MICROS_PER_TICK;
-        if (mark < 100 || mark > 800) {
-            return false;
-        }
-        if (period >= 1850 && period <= 2600) {
-            bits |= uint32_t(1) << bit;
-        } else if (period < 850 || period > 1450) {
-            return false;
-        }
-    }
-
-    const unsigned int stop = ticks[firstBit + 64] * MICROS_PER_TICK;
-    const uint8_t addr = bits;
-    const uint8_t cmd = bits >> 16;
-    if (stop < 100 || stop > 800 ||
-        (addr ^ uint8_t(bits >> 8)) != 0xFF ||
-        (cmd ^ uint8_t(bits >> 24)) != 0xFF) {
-        return false;
-    }
-
-    address = addr;
-    command = cmd;
-    return true;
-}
-
-void processIR() {
-
-    if (!IrReceiver.decode()) {
-        return;
-    }
-
-    const auto protocol = IrReceiver.decodedIRData.protocol;
-    const auto rawLength = IrReceiver.decodedIRData.rawlen;
-    const auto flags = IrReceiver.decodedIRData.flags;
-    const bool overflow = flags & IRDATA_FLAGS_WAS_OVERFLOW;
-    uint16_t address = IrReceiver.decodedIRData.address;
-    uint16_t cmd = IrReceiver.decodedIRData.command;
-    const bool recovered = recoverNec(address, cmd);
-    const bool recognized = !overflow && (protocol != UNKNOWN || recovered);
-    const bool isRepeat = !recovered && (flags & IRDATA_FLAGS_IS_REPEAT);
-
-    const bool logRaw = screen == SCR_IR && Serial;
-    const bool hasRaw = logRaw && !overflow && rawLength > 1 &&
-                        rawLength <= RAW_BUFFER_LENGTH;
-    static IRRawbufType rawTicks[RAW_BUFFER_LENGTH];
-
-    if (hasRaw) {
-        for (IRRawlenType i = 1; i < rawLength; ++i) {
-            rawTicks[i] = IrReceiver.irparams.rawbuf[i];
-        }
-    }
-
-    IrReceiver.resume();    // recibir la siguiente trama mientras sale el registro
-
-    if (logRaw) {
-        if (overflow) {
-            Serial.println("IR crudo: captura desbordada");
-        } else if (hasRaw) {
-            Serial.print(rawLength == 2 ? "IR pulso aislado (us):" : "IR crudo (us):");
-            for (IRRawlenType i = 1; i < rawLength; ++i) {
-                Serial.print((i & 1) ? " +" : " -");
-                Serial.print(static_cast<unsigned long>(rawTicks[i]) * MICROS_PER_TICK);
-            }
-            Serial.println();
-        }
-    }
-
-    if (!recognized) {
-        // Un pulso aislado no debe ocultar el ultimo comando en la OLED.
-        if (!overflow && rawLength == 2 && lastIrCmd >= 0) {
-            return;
-        }
-        irRawSamples = rawLength > 0 ? rawLength - 1 : 0;
-        irRawOverflow = overflow;
-        irFrameUnrecognized = true;
-        if (screen == SCR_IR) {
-            displayDirty = true;
-        }
-        return;
-    }
-
-    Serial.print("IR ");
-    if (recovered) {
-        Serial.print("NEC recuperado");
-    } else {
-        Serial.print(getProtocolString(protocol));
-    }
-    Serial.print(" dir=0x");
-    Serial.print(address, HEX);
-    Serial.print(" cmd=0x");
-    Serial.print(cmd, HEX);
-    Serial.println(isRepeat ? " repeticion" : "");
-
-    lastIrCmd = cmd;
-    lastIrAddress = address;
-    lastIrRepeat = isRepeat;
-    ++irFrameCount;
-    irFrameUnrecognized = false;
-
-    if (screen == SCR_FLAME || screen == SCR_IR) {
-        displayDirty = true;
     }
 }
 
@@ -2956,6 +3500,7 @@ void processRFID() {
         return;
     }
 
+    if (screen == SCR_CLIMATE_IDLE) goScreen(SCR_MENU);
     uint8_t len = min((uint8_t)rfid.uid.size, (uint8_t)MAX_UID_LEN);
     uint8_t uid[MAX_UID_LEN];
     memcpy(uid, rfid.uid.uidByte, len);
@@ -2965,8 +3510,8 @@ void processRFID() {
 
     uidToText(uid, len, lastUID, sizeof(lastUID));
 
-    Serial.print("UID: ");
-    Serial.print(lastUID);
+    serialLog.print("UID: ");
+    serialLog.print(lastUID);
 
     int idx = findCard(uid, len);
 
@@ -2976,7 +3521,7 @@ void processRFID() {
         Screen back = enrollTarget < 0 ? SCR_CARDS : SCR_CARD_ACTIONS;
 
         if (idx >= 0 && idx != enrollTarget) {
-            Serial.println(" -> ya registrada");
+            serialLog.println(" -> ya registrada");
             char detail[22];
             snprintf(detail, sizeof(detail), "Es %s", settings.cards[idx].name);
             showResult(false, "YA", "REGISTRADA", detail, back);
@@ -2992,7 +3537,7 @@ void processRFID() {
                 return;
             }
 
-            Serial.println(" -> agregada");
+            serialLog.println(" -> agregada");
             cardsList.index = i;
 
             char detail[22];
@@ -3004,7 +3549,7 @@ void processRFID() {
 
             replaceCard(enrollTarget, uid, len);
 
-            Serial.println(" -> reemplazada");
+            serialLog.println(" -> reemplazada");
             showResult(true, "TARJETA", "CAMBIADA",
                        settings.cards[enrollTarget].name, back);
         }
@@ -3022,9 +3567,9 @@ void processRFID() {
 
     if (idx >= 0 && settings.cards[idx].enabled) {
 
-        Serial.print(" -> ACCESO PERMITIDO (");
-        Serial.print(settings.cards[idx].name);
-        Serial.println(")");
+        serialLog.print(" -> ACCESO PERMITIDO (");
+        serialLog.print(settings.cards[idx].name);
+        serialLog.println(")");
 
         snprintf(lastName, sizeof(lastName), "%s", settings.cards[idx].name);
         lastResult = ACC_GRANTED;
@@ -3067,13 +3612,21 @@ void processRFID() {
             strcpy(lastName, "--");
         }
 
-        Serial.print(" -> ACCESO DENEGADO: ");
-        Serial.println(detail);
+        serialLog.print(" -> ACCESO DENEGADO: ");
+        serialLog.println(detail);
 
         lastResult = ACC_DENIED;
 
         showResult(false, "ACCESO", "DENEGADO", detail, back);
     }
+
+    AccessEntry& entry = accessLog[accessLogNext];
+    entry.timeMs = millis();
+    strcpy(entry.uid, lastUID);
+    strcpy(entry.name, lastName);
+    entry.granted = lastResult == ACC_GRANTED;
+    accessLogNext = (accessLogNext + 1) % ACCESS_LOG_SIZE;
+    if (accessLogCount < ACCESS_LOG_SIZE) ++accessLogCount;
 }
 
 // =====================================
@@ -3081,14 +3634,17 @@ void processRFID() {
 // =====================================
 void processDoor() {
 
-    if (doorOpen && autoClose) {
+    if (doorOpen && autoClose && !alarmActive) {
 
         unsigned long openTime =
             (unsigned long)settings.openSeconds * 1000;
 
         if (millis() - openTimestamp >= openTime) {
-            closeDoor();
-            playMelody(MELODY(MEL_CLOSE));
+            if (closeDoor()) {
+                playMelody(MELODY(MEL_CLOSE));
+            } else {
+                openTimestamp = millis();
+            }
         }
     }
 }
@@ -3105,7 +3661,7 @@ void processScreen() {
     if ((long)(millis() - screenDeadline) >= 0) {
 
         if (screen == SCR_ENROLL) {
-            Serial.println("Registro: tiempo agotado");
+            serialLog.println("Registro: tiempo agotado");
             playMelody(MELODY(MEL_CLOSE));
             goScreen(enrollTarget < 0 ? SCR_CARDS : SCR_CARD_ACTIONS);
         } else if (screen == SCR_RESULT) {
@@ -3133,6 +3689,31 @@ void processScreen() {
 // ACTUALIZAR OLED
 // =====================================
 void processDisplay() {
+    static bool testVisible = false;
+    if (serialOledTest.active(millis())) {
+        if (!testVisible || serialOledNeedsRedraw) {
+            display.clearDisplay();
+            display.drawRect(0, 0, display.width(), display.height(), SSD1306_WHITE);
+            display.setTextSize(1);
+            display.setTextColor(SSD1306_WHITE);
+            display.setCursor(8, 8);
+            display.print(serialOledMessage[0] ? serialOledMessage : "PRUEBA OLED");
+            display.display();
+            serialOledNeedsRedraw = false;
+            testVisible = true;
+        }
+        return;
+    }
+    if (testVisible) {
+        testVisible = false;
+        if (assemblyTest) {
+            display.clearDisplay();
+            display.display();
+        }
+        displayDirty = true;
+    }
+    if (assemblyTest) return;
+
 
     if (!displayDirty) {
         return;
@@ -3153,6 +3734,7 @@ void processDisplay() {
 
     switch (screen) {
         case SCR_MENU:         drawMenu();        break;
+        case SCR_CLIMATE_IDLE: drawClimateIdle(); break;
         case SCR_CARDS:        drawCards();       break;
         case SCR_CARD_ACTIONS: drawCardActions(); break;
         case SCR_CARD_INFO:    drawCardInfo();    break;
@@ -3163,7 +3745,7 @@ void processDisplay() {
         case SCR_LAST:         drawLast();        break;
         case SCR_EDIT_TIME:    drawEditTime();    break;
         case SCR_FLAME:        drawFlame();       break;
-        case SCR_IR:           drawIr();          break;
+        case SCR_LDR_CAL:      drawLightCalibration(); break;
         case SCR_ALARM:        drawAlarm();       break;
         case SCR_LED_TEST:     drawLedTest();     break;
         case SCR_FAN_SPEED:    drawFanSpeed();    break;
@@ -3172,11 +3754,818 @@ void processDisplay() {
 }
 
 // =====================================
+// DIAGNOSTICO DE ARRANQUE
+// =====================================
+bool pcaBootOk = false;
+bool oledBootOk = false;
+uint8_t rfidBootVersion = 0;
+
+void processSerialStatus(bool bootComplete) {
+    if (usbSession->announced || (bootComplete && !aht10BootStatus)) return;
+    usbSession->announced = true;
+
+    const bool rfidResponded = rfidBootVersion != 0 && rfidBootVersion != 0xFF;
+    char json[480];
+    snprintf(json, sizeof(json),
+             "{\"event\":\"startup\",\"firmware\":\"UNIT Smart Home\",\"status\":\"%s\","
+             "\"cards\":%u,\"i2c\":{\"sda\":%u,\"scl\":%u,\"hz\":%lu},"
+             "\"modules\":{\"oled\":\"%s\",\"pca9685\":\"%s\",\"aht10\":\"%s\","
+             "\"rfid\":\"%s\",\"rfid_version\":\"0x%02X\"},"
+             "\"configured\":[\"buzzer\",\"neopixel\",\"rain\",\"touch\",\"flame\",\"ldr\"%s]}",
+             bootComplete ? "ready" : "halted",
+             unsigned(settings.cardCount), unsigned(SDA_PIN), unsigned(SCL_PIN),
+             static_cast<unsigned long>(I2C_FREQ),
+             oledBootOk ? "ok" : "error", pcaBootOk ? "ok" : "i2c_error",
+             aht10BootStatus ? aht10BootStatus : "not_checked",
+             !bootComplete ? "not_checked" : rfidResponded ? "responding" : "no_response",
+             unsigned(rfidBootVersion), bootComplete ? ",\"encoder\"" : "");
+    usbSession->out.println(json);
+}
+
+// =====================================
+// COMANDOS JSON POR USB SERIE
+// =====================================
+inline void beginSerialResponse(const SerialJsonRequest& request, const char* error = nullptr) {
+    usbSession->out.print("{\"event\":\"response\",\"ok\":");
+    usbSession->out.print(error ? "false" : "true");
+    if (const auto* id = request.find("id")) {
+        if (id->kind == JSON_UINT) {
+            usbSession->out.print(",\"id\":");
+            usbSession->out.print(id->number);
+        }
+    }
+    if (const char* command = request.string("cmd")) {
+        usbSession->out.print(",\"cmd\":");
+        printJsonString(usbSession->out, command);
+    }
+    if (error) {
+        usbSession->out.print(",\"error\":");
+        printJsonString(usbSession->out, error);
+    }
+}
+
+inline int serialOption(const char* text, const char* const* options, size_t count) {
+    if (text) {
+        for (size_t i = 0; i < count; ++i) {
+            if (strcmp(text, options[i]) == 0) return i;
+        }
+    }
+    return -1;
+}
+
+const char* const SERIAL_DOOR_MODES[] = { "indicator", "on", "off", "auto", "rgb" };
+const char* const SERIAL_LIGHT_MODES[] = { "off", "white", "warm", "rainbow", "auto", "rgb" };
+static_assert(sizeof(SERIAL_DOOR_MODES) / sizeof(*SERIAL_DOOR_MODES) == DOORLED_COUNT &&
+              sizeof(SERIAL_LIGHT_MODES) / sizeof(*SERIAL_LIGHT_MODES) == LIGHT_COUNT,
+              "Actualizar los modos de luz del protocolo");
+
+inline void printSerialLdr() {
+    usbSession->out.print("{\"raw\":");
+    usbSession->out.print(ldrReading);
+    usbSession->out.print(",\"dark\":");
+    usbSession->out.print(ldrDark ? "true" : "false");
+    const bool calibrated = hasLdrCalibration();
+    usbSession->out.print(",\"calibrated\":");
+    usbSession->out.print(calibrated ? "true" : "false");
+    usbSession->out.print(",\"day\":");
+    usbSession->out.print(calibrated ? settings.ldrDayReading : LDR_DAY_THRESHOLD);
+    usbSession->out.print(",\"night\":");
+    usbSession->out.print(calibrated ? settings.ldrNightReading : LDR_NIGHT_THRESHOLD);
+    usbSession->out.print('}');
+}
+
+inline void reportSerialLdr() {
+    const unsigned long now = millis();
+    if (usbSession->ldrReported && usbSession->lastLdrDark == ldrDark &&
+        (now - usbSession->lastLdrReport < 1000 || abs(int(ldrReading) - usbSession->lastLdrReading) < 8)) {
+        return;
+    }
+
+    usbSession->out.print("{\"event\":\"ldr\",\"data\":");
+    printSerialLdr();
+    usbSession->out.println('}');
+    usbSession->lastLdrReport = now;
+    usbSession->lastLdrReading = ldrReading;
+    usbSession->lastLdrDark = ldrDark;
+    usbSession->ldrReported = true;
+}
+
+inline void printSerialRgb(uint8_t led) {
+    char hex[8];
+    snprintf(hex, sizeof(hex), "#%06lX", static_cast<unsigned long>(settings.ledRgb[savedRgbSlot(led)] & C_WHITE));
+    printJsonString(usbSession->out, hex);
+}
+
+inline void printSerialFan() {
+    usbSession->out.print("\"fan_pct\":");
+    usbSession->out.print(fanPercent());
+    usbSession->out.print(",\"fan_target_pct\":");
+    usbSession->out.print((static_cast<unsigned long>(fanTarget) * 100 + 2047) / 4095);
+    usbSession->out.print(",\"fan_speed_setting_pct\":");
+    usbSession->out.print(settings.fanSpeed);
+}
+
+inline void printSerialSensors() {
+    usbSession->out.print("{\"ldr\":");
+    usbSession->out.print(ldrReading);
+    usbSession->out.print(",\"dark\":");
+    usbSession->out.print(ldrDark ? "true" : "false");
+    usbSession->out.print(",\"temperature_c\":");
+    if (aht10Valid) usbSession->out.print(aht10Temperature, 1);
+    else usbSession->out.print("null");
+    usbSession->out.print(",\"humidity_pct\":");
+    if (aht10Valid) usbSession->out.print(aht10Humidity, 1);
+    else usbSession->out.print("null");
+    usbSession->out.print(",\"flame\":");
+    usbSession->out.print(flameDetected ? "true" : "false");
+    usbSession->out.print(",\"rain\":");
+    usbSession->out.print(rainDetected ? "true" : "false");
+    usbSession->out.print(",\"touch\":");
+    usbSession->out.print(touchStable ? "true" : "false");
+    usbSession->out.print(",\"door_open\":");
+    usbSession->out.print(doorOpen ? "true" : "false");
+    usbSession->out.print(",\"lamps\":");
+    usbSession->out.print(litZones);
+    usbSession->out.print(',');
+    printSerialFan();
+    usbSession->out.print('}');
+}
+
+constexpr unsigned long SERIAL_SENSOR_INTERVAL_MS = 1000;
+
+inline void reportSerialSensors() {
+    if (!usbSession->sensorStream) return;
+    const unsigned long now = millis();
+    const bool periodic = now - usbSession->lastSensorReport >= SERIAL_SENSOR_INTERVAL_MS;
+    if (!periodic && touchStable == usbSession->lastTouch) return;
+
+    if (periodic) usbSession->lastSensorReport = now;
+    usbSession->lastTouch = touchStable;
+    usbSession->out.print("{\"event\":\"sensors\",\"data\":");
+    printSerialSensors();
+    usbSession->out.println('}');
+}
+
+inline void printSerialStatus() {
+    const char* const securityStates[] = { "off", "arming", "armed", "entry", "alarm" };
+    usbSession->out.print(",\"data\":{\"uptime_ms\":");
+    usbSession->out.print(millis());
+    usbSession->out.print(",\"door_open\":");
+    usbSession->out.print(doorOpen ? "true" : "false");
+    usbSession->out.print(",\"open_seconds\":");
+    usbSession->out.print(settings.openSeconds);
+    usbSession->out.print(",\"security\":");
+    printJsonString(usbSession->out, securityStates[secState]);
+    usbSession->out.print(",\"fire_alarm\":");
+    usbSession->out.print(alarmActive ? "true" : "false");
+    usbSession->out.print(",\"rain\":");
+    usbSession->out.print(rainDetected ? "true" : "false");
+    usbSession->out.print(',');
+    printSerialFan();
+    usbSession->out.print(",\"door_auto_close\":");
+    usbSession->out.print(autoClose ? "true" : "false");
+    usbSession->out.print(",\"card_count\":");
+    usbSession->out.print(settings.cardCount);
+    usbSession->out.print(",\"sound_enabled\":");
+    usbSession->out.print(settings.soundOn ? "true" : "false");
+    usbSession->out.print(",\"doorbell\":");
+    printJsonString(usbSession->out, DOORBELL_TONE_NAMES[settings.doorbellTone]);
+    usbSession->out.print(",\"sensors\":");
+    printSerialSensors();
+    usbSession->out.print(",\"lights\":{\"door\":");
+    printJsonString(usbSession->out, SERIAL_DOOR_MODES[settings.ledDoor]);
+    usbSession->out.print(",\"inside\":");
+    printJsonString(usbSession->out, SERIAL_LIGHT_MODES[settings.ledInside]);
+    usbSession->out.print(",\"back\":");
+    printJsonString(usbSession->out, SERIAL_LIGHT_MODES[settings.ledBack]);
+    usbSession->out.print(",\"rgb\":{\"door\":");
+    printSerialRgb(LED_DOOR);
+    usbSession->out.print(",\"inside\":");
+    printSerialRgb(LED_INSIDE);
+    usbSession->out.print(",\"back\":");
+    printSerialRgb(LED_BACK);
+    usbSession->out.print('}');
+    usbSession->out.print(",\"brightness_pct\":");
+    usbSession->out.print(LED_BRIGHT_PCT[settings.ledBright]);
+    usbSession->out.print(",\"override\":");
+    printJsonString(usbSession->out, lightsOverride == LIGHTS_FORCE_ON ? "on" :
+                            lightsOverride == LIGHTS_FORCE_OFF ? "off" : "none");
+    usbSession->out.print("}}");
+}
+
+inline const char* setSerialLights(const SerialJsonRequest& request) {
+    const char* target = request.string("target");
+    const char* mode = request.string("mode");
+    if (!target || !mode) return "invalid_target_or_mode";
+
+    uint8_t zones;
+    if (strcmp(target, "all") == 0) {
+        if (strcmp(mode, "off") != 0) return "invalid_target_or_mode";
+        settings.ledInside = LIGHT_OFF;
+        enableExteriorAuto();
+        // La pausa termina al cambiar la luz ambiente o después de tres segundos.
+        lightsOverride = LIGHTS_FORCE_OFF;
+        exteriorPauseActive = true;
+        exteriorPauseStarted = millis();
+        seqActive = false;
+        seqZones = 0;
+        welcomeUntil = 0;
+        flashUntil = 0;
+        serialLedTest.duration = 0;
+        ldrProbe = LdrProbe::Idle;
+        displayDirty = true;
+        return nullptr;
+    } else if (strcmp(target, "exterior") == 0) {
+        zones = (1U << LED_DOOR) | (1U << LED_BACK);
+        if (strcmp(mode, "auto") == 0) {
+            enableExteriorAuto();
+            seqZones &= ~zones;
+            displayDirty = true;
+            return nullptr;
+        }
+        if (strcmp(mode, "on") == 0) {
+            settings.ledDoor = DOORLED_ON;
+            settings.ledBack = LIGHT_WHITE;
+        } else if (strcmp(mode, "off") == 0) {
+            settings.ledDoor = DOORLED_OFF;
+            settings.ledBack = LIGHT_OFF;
+        } else {
+            return "invalid_target_or_mode";
+        }
+    } else if (strcmp(target, "door") == 0) {
+        const int value = serialOption(mode, SERIAL_DOOR_MODES, DOORLED_COUNT);
+        if (value < 0) return "invalid_target_or_mode";
+        settings.ledDoor = value;
+        zones = 1U << LED_DOOR;
+    } else if (strcmp(target, "inside") == 0 || strcmp(target, "back") == 0) {
+        const bool inside = strcmp(target, "inside") == 0;
+        const int value = serialOption(mode, SERIAL_LIGHT_MODES, LIGHT_COUNT);
+        if (value < 0 || (inside && value == LIGHT_AUTO)) return "invalid_target_or_mode";
+        zones = 1U << (inside ? LED_INSIDE : LED_BACK);
+        if (inside) {
+            settings.ledInside = value;
+            welcomeUntil = 0;
+        } else {
+            settings.ledBack = value;
+        }
+    } else {
+        return "invalid_target_or_mode";
+    }
+    lightsOverride = LIGHTS_NORMAL;
+    seqZones &= ~zones;
+    saveSettings();
+    displayDirty = true;
+    return nullptr;
+}
+
+inline const char* setSerialRgb(const SerialJsonRequest& request) {
+    const char* target = request.string("target");
+    if (!target) return "invalid_target";
+    const bool all = strcmp(target, "all") == 0;
+    const bool exterior = strcmp(target, "exterior") == 0;
+    const bool door = all || exterior || strcmp(target, "door") == 0;
+    const bool inside = all || strcmp(target, "inside") == 0;
+    const bool back = all || exterior || strcmp(target, "back") == 0;
+    if (!door && !inside && !back) return "invalid_target";
+
+    const auto* r = request.find("r");
+    const auto* g = request.find("g");
+    const auto* b = request.find("b");
+    if (!r || !g || !b || r->kind != JSON_UINT || g->kind != JSON_UINT ||
+        b->kind != JSON_UINT || r->number > 255 || g->number > 255 || b->number > 255) {
+        return "invalid_rgb";
+    }
+
+    const uint32_t color = COLOR(r->number, g->number, b->number);
+    if (door) {
+        settings.ledDoor = DOORLED_RGB;
+        settings.ledRgb[savedRgbSlot(LED_DOOR)] = color;
+        seqZones &= ~(1U << LED_DOOR);
+    }
+    if (inside) {
+        settings.ledInside = LIGHT_RGB;
+        settings.ledRgb[savedRgbSlot(LED_INSIDE)] = color;
+        seqZones &= ~(1U << LED_INSIDE);
+        welcomeUntil = 0;
+    }
+    if (back) {
+        settings.ledBack = LIGHT_RGB;
+        settings.ledRgb[savedRgbSlot(LED_BACK)] = color;
+        seqZones &= ~(1U << LED_BACK);
+    }
+    lightsOverride = LIGHTS_NORMAL;
+    saveSettings();
+    displayDirty = true;
+    return nullptr;
+}
+
+inline const char* setSerialDoor(const SerialJsonRequest& request) {
+    const char* state = request.string("state");
+    if (!state) return "invalid_door_state";
+    const bool opening = strcmp(state, "open") == 0;
+    if (!opening && strcmp(state, "closed") != 0) return "invalid_door_state";
+    const auto* automatic = request.find("auto_close");
+    if (automatic && (!opening || automatic->kind != JSON_BOOL)) return "invalid_auto_close";
+    if (alarmActive) return "alarm_active";
+    if (opening && secState != SEC_OFF) return "security_active";
+    if (!pcaBootOk) return "pca9685_init_failed";
+    const bool accepted = opening ? openDoor(!automatic || automatic->number) : closeDoor();
+    if (!accepted) return "pca9685_no_response";
+    lastActivityMs = millis();
+    if (screen == SCR_CLIMATE_IDLE) goScreen(SCR_MENU);
+    return nullptr;
+}
+
+inline const char* setSerialFan(const SerialJsonRequest& request) {
+    const auto* enabled = request.find("enabled");
+    const auto* speed = request.find("speed_pct");
+    if (!enabled && !speed) return "missing_fan_setting";
+    if (enabled && enabled->kind != JSON_BOOL) return "invalid_enabled";
+    if (speed && (speed->kind != JSON_UINT ||
+                  speed->number < FAN_SPEED_MIN || speed->number > FAN_SPEED_MAX)) {
+        return "invalid_fan_speed";
+    }
+    if (alarmActive) return "alarm_active";
+    const Screen current = screen == SCR_RESULT ? returnScreen : screen;
+    if (current == SCR_FAN_SPEED) return "fan_editor_busy";
+    if (!pcaBootOk) return "pca9685_init_failed";
+    Wire.beginTransmission(PCA_ADDR);
+    if (Wire.endTransmission() != 0) return "pca9685_no_response";
+
+    if (speed) {
+        settings.fanSpeed = speed->number;
+        saveSettings();
+    }
+    if (enabled) fanManual = enabled->number;
+    setFan(fanManual);
+    displayDirty = true;
+    lastActivityMs = millis();
+    if (screen == SCR_CLIMATE_IDLE) goScreen(SCR_MENU);
+    return nullptr;
+}
+
+inline const char* setSerialSound(const SerialJsonRequest& request) {
+    const auto* enabled = request.find("enabled");
+    const auto* doorbell = request.find("doorbell");
+    if (!enabled && !doorbell) return "missing_sound_setting";
+    if (enabled && enabled->kind != JSON_BOOL) return "invalid_enabled";
+    const int profile = doorbell ? serialOption(request.string("doorbell"), DOORBELL_TONE_NAMES,
+                                               DOORBELL_TONE_COUNT) : settings.doorbellTone;
+    if (profile < 0) return "invalid_doorbell";
+    if (enabled) settings.soundOn = enabled->number;
+    settings.doorbellTone = profile;
+    saveSettings();
+    displayDirty = true;
+    return nullptr;
+}
+
+inline const char* playSerialTone(const SerialJsonRequest& request) {
+    const auto* hz = request.find("hz");
+    const auto* ms = request.find("ms");
+    if (!hz || hz->kind != JSON_UINT || hz->number < 100 || hz->number > 5000 ||
+        !ms || ms->kind != JSON_UINT || ms->number < 20 || ms->number > 2000) {
+        return "invalid_tone";
+    }
+    if (alarmActive || secState == SEC_ALARM || melodyLoop) return "alarm_active";
+    static Note preview;
+    preview = { uint16_t(hz->number), uint16_t(ms->number) };
+    playMelody(&preview, 1, true);
+    return nullptr;
+}
+
+inline int serialHexDigit(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'A' && c <= 'F') return c - 'A' + 10;
+    if (c >= 'a' && c <= 'f') return c - 'a' + 10;
+    return -1;
+}
+
+inline uint8_t parseSerialUid(const char* text, uint8_t* uid) {
+    if (!text) return 0;
+    const size_t length = strlen(text);
+    if (length != 8 && length != 14 && length != 20) return 0;
+    for (size_t i = 0; i < length; i += 2) {
+        const int high = serialHexDigit(text[i]);
+        const int low = serialHexDigit(text[i + 1]);
+        if (high < 0 || low < 0) return 0;
+        uid[i / 2] = (high << 4) | low;
+    }
+    return length / 2;
+}
+
+inline bool validSerialCardName(const char* name) {
+    if (!name || !name[0] || strlen(name) > NAME_LEN) return false;
+    return strspn(name, NAME_CHARSET) == strlen(name);
+}
+
+inline bool serialCardEditorBusy() {
+    const Screen current = screen == SCR_RESULT ? returnScreen : screen;
+    return current == SCR_CARD_ACTIONS || current == SCR_CARD_INFO || current == SCR_EDIT_NAME ||
+           current == SCR_ENROLL || current == SCR_CONFIRM;
+}
+
+inline const char* changeSerialCard(const SerialJsonRequest& request, const char* command) {
+    if (serialCardEditorBusy()) return "card_editor_busy";
+
+    uint8_t uid[MAX_UID_LEN];
+    const uint8_t length = parseSerialUid(request.string("uid"), uid);
+    if (!length) return "invalid_uid";
+    const int index = findCard(uid, length);
+
+    if (strcmp(command, "cards.delete") == 0) {
+        if (index < 0) return "card_not_found";
+        deleteCard(index);
+        displayDirty = true;
+        return nullptr;
+    }
+
+    const auto* enabled = request.find("enabled");
+    const char* name = request.string("name");
+    if (request.find("name") && !validSerialCardName(name)) return "invalid_name";
+    if (enabled && enabled->kind != JSON_BOOL) return "invalid_enabled";
+
+    if (strcmp(command, "cards.add") == 0) {
+        if (index >= 0) return "uid_already_registered";
+        if (addCardWithOptions(uid, length, name, !enabled || enabled->number) < 0) return "card_limit";
+    } else {
+        if (index < 0) return "card_not_found";
+        const auto* replacement = request.find("new_uid");
+        if (!name && !enabled && !replacement) return "missing_card_fields";
+        Card card = settings.cards[index];
+        if (replacement) {
+            memset(card.uid, 0, sizeof(card.uid));
+            card.len = parseSerialUid(request.string("new_uid"), card.uid);
+            if (!card.len) return "invalid_new_uid";
+            const int duplicate = findCard(card.uid, card.len);
+            if (duplicate >= 0 && duplicate != index) return "uid_already_registered";
+        }
+        if (name) strcpy(card.name, name);
+        if (enabled) card.enabled = enabled->number;
+        settings.cards[index] = card;
+        saveSettings();
+    }
+    displayDirty = true;
+    return nullptr;
+}
+
+inline void printSerialCards() {
+    usbSession->out.print(",\"data\":[");
+    for (uint8_t i = 0; i < settings.cardCount; ++i) {
+        const Card& card = settings.cards[i];
+        char uid[2 * MAX_UID_LEN + 1];
+        uidToText(card.uid, min(card.len, uint8_t(MAX_UID_LEN)), uid, sizeof(uid));
+        if (i) usbSession->out.print(',');
+        usbSession->out.print("{\"uid\":");
+        printJsonString(usbSession->out, uid);
+        usbSession->out.print(",\"name\":");
+        printJsonString(usbSession->out, card.name);
+        usbSession->out.print(",\"enabled\":");
+        usbSession->out.print(card.enabled ? "true}" : "false}");
+    }
+    usbSession->out.print(']');
+}
+
+inline void printSerialAccessLog() {
+    usbSession->out.print(",\"data\":[");
+    for (uint8_t i = 0; i < accessLogCount; ++i) {
+        const uint8_t index = (ACCESS_LOG_SIZE + accessLogNext - 1 - i) % ACCESS_LOG_SIZE;
+        const auto& entry = accessLog[index];
+        if (i) usbSession->out.print(',');
+        usbSession->out.print("{\"uptime_ms\":");
+        usbSession->out.print(entry.timeMs);
+        usbSession->out.print(",\"uid\":");
+        printJsonString(usbSession->out, entry.uid);
+        usbSession->out.print(",\"name\":");
+        printJsonString(usbSession->out, entry.name);
+        usbSession->out.print(",\"granted\":");
+        usbSession->out.print(entry.granted ? "true}" : "false}");
+    }
+    usbSession->out.print(']');
+}
+
+inline const char* setSerialAccess(const SerialJsonRequest& request) {
+    const auto* seconds = request.find("open_seconds");
+    if (!seconds || seconds->kind != JSON_UINT ||
+        seconds->number < OPEN_TIME_MIN || seconds->number > OPEN_TIME_MAX) {
+        return "invalid_open_seconds";
+    }
+    const Screen current = screen == SCR_RESULT ? returnScreen : screen;
+    if (current == SCR_EDIT_TIME) return "access_editor_busy";
+    settings.openSeconds = seconds->number;
+    saveSettings();
+    displayDirty = true;
+    return nullptr;
+}
+
+inline const char* startSerialDiagnostic(const SerialJsonRequest& request, bool oled, bool message = false) {
+    const auto* seconds = request.find("seconds");
+    if (!seconds || seconds->kind != JSON_UINT || seconds->number < 1 || seconds->number > 30) {
+        return "invalid_seconds";
+    }
+    if (alarmActive || secState == SEC_ALARM) return "alarm_active";
+    if (oled) {
+        const char* text = message ? request.string("text") : "";
+        if (!text || (message && !*text) || strlen(text) > OLED_MESSAGE_LENGTH) return "invalid_oled_text";
+        for (const char* character = text; *character; ++character) {
+            if (*character < ' ' || *character > '~') return "invalid_oled_text";
+        }
+        Wire.beginTransmission(OLED_ADDR);
+        if (Wire.endTransmission() != 0) return "oled_no_response";
+        strcpy(serialOledMessage, text);
+        serialOledNeedsRedraw = true;
+    } else {
+        const char* const targets[] = { "inside", "door", "back" };
+        const uint8_t indices[] = { LED_INSIDE, LED_DOOR, LED_BACK };
+        const int target = serialOption(request.string("target"), targets, 3);
+        if (target < 0) return "invalid_target";
+        serialLedIndex = indices[target];
+    }
+    SerialDiagnostic& test = oled ? serialOledTest : serialLedTest;
+    test.started = millis();
+    test.duration = seconds->number * 1000UL;
+    test.fromUart = usbSession == &uartSession;
+    return nullptr;
+}
+
+void printAssemblyReadings() {
+    static char lastUid[21]{};
+    if (rfidBootVersion != 0 && rfidBootVersion != 0xFF &&
+        rfid.PICC_IsNewCardPresent() && rfid.PICC_ReadCardSerial()) {
+        for (uint8_t i = 0; i < rfid.uid.size && i < 10; ++i) {
+            snprintf(lastUid + i * 2, sizeof(lastUid) - i * 2, "%02X", unsigned(rfid.uid.uidByte[i]));
+        }
+        rfid.PICC_HaltA();
+    }
+    noInterrupts();
+    const int32_t turns = encoderDelta;
+    interrupts();
+    usbSession->out.print(",\"data\":");
+    char readings[300];
+    snprintf(readings, sizeof(readings),
+        "{\"pca\":%s,\"oled\":%s,\"rfid\":%s,\"uid\":\"%s\",\"encoder\":%ld,"
+        "\"pressed\":%s,\"touch\":%s,\"rain\":%s,\"flame\":%s,\"ldr\":%u",
+        pcaBootOk ? "true" : "false", oledBootOk ? "true" : "false",
+        rfidBootVersion != 0 && rfidBootVersion != 0xFF ? "true" : "false",
+        lastUid, static_cast<long>(turns), digitalRead(ENC_SW) == LOW ? "true" : "false",
+        digitalRead(TOUCH_PIN) == TOUCH_ACTIVE ? "true" : "false",
+        readRain() ? "true" : "false", readFlame() ? "true" : "false", unsigned(analogRead(LDR_PIN)));
+    usbSession->out.print(readings);
+    usbSession->out.print(",\"temperature_c\":");
+    if (aht10Valid) usbSession->out.print(aht10Temperature, 1);
+    else usbSession->out.print("null");
+    usbSession->out.print(",\"humidity_pct\":");
+    if (aht10Valid) usbSession->out.print(aht10Humidity, 1);
+    else usbSession->out.print("null");
+    usbSession->out.print('}');
+}
+
+void runAssemblyCommand(const SerialJsonRequest& request, const char* command) {
+    if (strcmp(command, "assembly.get") == 0) {
+        beginSerialResponse(request);
+        printAssemblyReadings();
+    } else if (strcmp(command, "assembly.servo") == 0) {
+        beginSerialResponse(request, pcaBootOk && setServo(SERVO_CH, DOOR_CLOSED) ? nullptr : "pca9685_no_response");
+    } else if (strcmp(command, "oled.test") == 0 || strcmp(command, "oled.message") == 0) {
+        beginSerialResponse(request, oledBootOk
+            ? startSerialDiagnostic(request, true, strcmp(command, "oled.message") == 0)
+            : "oled_no_response");
+    } else if (strcmp(command, "led.test") == 0) {
+        beginSerialResponse(request, startSerialDiagnostic(request, false));
+    } else if (strcmp(command, "sound.play") == 0) {
+        beginSerialResponse(request, playSerialTone(request));
+    } else {
+        beginSerialResponse(request, "unknown_cmd");
+    }
+    usbSession->out.println('}');
+}
+
+inline void runSerialCommand(char* line, bool bootComplete) {
+    SerialJsonRequest request;
+    if (!request.parse(line)) {
+        usbSession->out.println("{\"event\":\"response\",\"ok\":false,\"error\":\"invalid_json\"}");
+        return;
+    }
+
+    const char* command = request.string("cmd");
+    if (command && usbSession == &serialSession && strcmp(command, "assembly.start") == 0) {
+        if (!assemblyTest) {
+            EEPROM.write(ASSEMBLY_MODE_ADDRESS, ASSEMBLY_MODE_ENABLED);
+            if (!EEPROM.commit()) {
+                EEPROM.write(ASSEMBLY_MODE_ADDRESS, 0);
+                beginSerialResponse(request, "assembly_storage_error");
+                usbSession->out.println('}');
+                return;
+            }
+            assemblyTest = true;
+            if (pcaBootOk) fanHardStop();
+            stopMelody();
+            alarmActive = false;
+            secState = SEC_OFF;
+            serialLedTest.duration = 0;
+            serialOledTest.duration = 0;
+            pixels.clear();
+            pixels.show();
+        }
+        beginSerialResponse(request);
+        usbSession->out.println('}');
+        return;
+    }
+    if (assemblyTest && command && usbSession == &serialSession) {
+        if (strcmp(command, "assembly.finish") == 0) {
+            EEPROM.write(ASSEMBLY_MODE_ADDRESS, 0);
+            if (!EEPROM.commit()) {
+                EEPROM.write(ASSEMBLY_MODE_ADDRESS, ASSEMBLY_MODE_ENABLED);
+                beginSerialResponse(request, "assembly_storage_error");
+                usbSession->out.println('}');
+                return;
+            }
+            beginSerialResponse(request);
+            usbSession->out.println('}');
+            watchdog_reboot(0, 0, 500);
+            return;
+        }
+        runAssemblyCommand(request, command);
+        return;
+    }
+    if (!command) {
+        beginSerialResponse(request, "missing_cmd");
+    } else if (strcmp(command, "system.reboot") == 0) {
+        beginSerialResponse(request);
+        usbSession->out.println('}');
+        // Give USB time to send the response before resetting the chip.
+        watchdog_reboot(0, 0, 500);
+        return;
+    } else if (strcmp(command, "serial.help") == 0) {
+        beginSerialResponse(request);
+        usbSession->out.print(
+            ",\"data\":{\"baud\":115200,\"format\":\"JSON por linea (LF)\","
+            "\"commands\":[\"status.get\",\"sensors.get\",\"sensors.stream\",\"ldr.get\",\"ldr.defaults\",\"door.set\","
+            "\"fan.set\",\"lights.set\",\"lights.rgb\",\"oled.test\",\"oled.message\",\"led.test\",\"diagnostic.stop\","
+            "\"sound.set\",\"sound.play\",\"cards.list\",\"cards.add\",\"cards.update\",\"cards.delete\","
+            "\"access.log\",\"access.set\",\"serial.help\",\"system.reboot\"],"
+            "\"uart\":{\"tx_gpio\":0,\"rx_gpio\":1,\"format\":\"8N1\",\"mirror\":\"usb_cdc\"}}");
+    } else if (!bootComplete) {
+        beginSerialResponse(request, "boot_halted");
+    } else if (strcmp(command, "status.get") == 0) {
+        beginSerialResponse(request);
+        printSerialStatus();
+    } else if (strcmp(command, "sensors.get") == 0) {
+        beginSerialResponse(request);
+        usbSession->out.print(",\"data\":");
+        printSerialSensors();
+    } else if (strcmp(command, "sensors.stream") == 0) {
+        const auto* enabled = request.find("enabled");
+        if (!enabled || enabled->kind != JSON_BOOL) {
+            beginSerialResponse(request, "invalid_enabled");
+        } else {
+            if (enabled->number && !usbSession->sensorStream) {
+                usbSession->lastTouch = touchStable;
+                usbSession->lastSensorReport = millis() - SERIAL_SENSOR_INTERVAL_MS;
+            }
+            usbSession->sensorStream = enabled->number != 0;
+            beginSerialResponse(request);
+        }
+    } else if (strcmp(command, "ldr.get") == 0 || strcmp(command, "ldr.defaults") == 0) {
+        if (strcmp(command, "ldr.defaults") == 0) {
+            defaultLdrSettings();
+            enableExteriorAuto();
+            seqZones &= ~((1U << LED_DOOR) | (1U << LED_BACK));
+            processAmbientLight();
+        }
+        beginSerialResponse(request);
+        usbSession->out.print(",\"data\":");
+        printSerialLdr();
+    } else if (strcmp(command, "cards.list") == 0) {
+        beginSerialResponse(request);
+        printSerialCards();
+    } else if (strcmp(command, "access.log") == 0) {
+        beginSerialResponse(request);
+        printSerialAccessLog();
+    } else if (strcmp(command, "oled.message") == 0) {
+        beginSerialResponse(request, startSerialDiagnostic(request, true, true));
+    } else if (strcmp(command, "led.test") == 0 || strcmp(command, "oled.test") == 0) {
+        beginSerialResponse(request, startSerialDiagnostic(request, strcmp(command, "oled.test") == 0));
+    } else if (strcmp(command, "diagnostic.stop") == 0) {
+        serialLedTest.duration = 0;
+        serialOledTest.duration = 0;
+        beginSerialResponse(request);
+    } else if (strcmp(command, "lights.set") == 0) {
+        beginSerialResponse(request, setSerialLights(request));
+    } else if (strcmp(command, "lights.rgb") == 0) {
+        beginSerialResponse(request, setSerialRgb(request));
+    } else if (strcmp(command, "door.set") == 0) {
+        beginSerialResponse(request, setSerialDoor(request));
+    } else if (strcmp(command, "fan.set") == 0) {
+        const char* error = setSerialFan(request);
+        beginSerialResponse(request, error);
+        if (!error) {
+            usbSession->out.print(",\"data\":{");
+            printSerialFan();
+            usbSession->out.print('}');
+        }
+    } else if (strcmp(command, "sound.set") == 0) {
+        beginSerialResponse(request, setSerialSound(request));
+    } else if (strcmp(command, "sound.play") == 0) {
+        beginSerialResponse(request, playSerialTone(request));
+    } else if (strcmp(command, "access.set") == 0) {
+        beginSerialResponse(request, setSerialAccess(request));
+    } else if (strcmp(command, "cards.add") == 0 || strcmp(command, "cards.update") == 0 ||
+               strcmp(command, "cards.delete") == 0) {
+        beginSerialResponse(request, changeSerialCard(request, command));
+    } else {
+        beginSerialResponse(request, "unknown_cmd");
+    }
+    usbSession->out.println('}');
+}
+
+inline void processSerialCommands(bool bootComplete) {
+    auto& line = usbSession->line;
+    auto& used = usbSession->used;
+    auto& discarded = usbSession->discarded;
+
+    // Limitar el trabajo por vuelta sin esperar a que llegue el fin de linea.
+    for (uint8_t bytes = 0; bytes < 64 && usbSession->port.available() > 0; ++bytes) {
+        const int c = usbSession->port.read();
+        if (c < 0) break;
+        if (c == '\n') {
+            if (discarded) {
+                usbSession->out.println("{\"event\":\"response\",\"ok\":false,\"error\":\"invalid_line\"}");
+            } else if (used) {
+                line[used] = '\0';
+                if (strspn(line, " \t\r") != used) {
+                    if (!assemblyTest && usbSession == &serialSession) {
+                        uartOutput.print("{\"event\":\"command\",\"source\":\"usb_cdc\",\"line\":");
+                        printJsonString(uartOutput, line);
+                        uartOutput.println('}');
+                    }
+                    runSerialCommand(line, bootComplete);
+                }
+            }
+            used = 0;
+            discarded = false;
+            return;
+        }
+        if (!discarded) {
+            if (c == '\0' || used == sizeof(line) - 1) discarded = true;
+            else line[used++] = c;
+        }
+    }
+}
+
+void serviceUsbSession(UsbSession& session, bool connected, bool bootComplete) {
+    if (!connected) {
+        session.announced = false;
+        session.ldrReported = false;
+        session.sensorStream = false;
+        session.used = 0;
+        session.discarded = false;
+        return;
+    }
+    usbSession = &session;
+    processSerialStatus(bootComplete);
+    processSerialCommands(bootComplete);
+    if (bootComplete) {
+        reportSerialSensors();
+        if (aht10BootStatus) reportSerialLdr();
+    }
+}
+
+bool serviceUsb(bool bootComplete) {
+    const bool serialConnected = Serial;
+    serviceUsbSession(uartSession, true, bootComplete);
+    serviceUsbSession(serialSession, serialConnected, bootComplete);
+    uartOutput.drain();
+#if defined(USE_TINYUSB)
+    const bool webConnected = webUsb.connected();
+    serviceUsbSession(webUsbSession, webConnected, bootComplete);
+    webUsb.flush();
+    return serialConnected || webConnected;
+#else
+    return serialConnected;
+#endif
+}
+
+// =====================================
 // SETUP
 // =====================================
 void setup() {
 
+#if defined(USE_TINYUSB)
+    if (!TinyUSBDevice.isInitialized()) TinyUSBDevice.begin(0);
+#endif
+    Serial1.setTX(0);
+    Serial1.setRX(1);
+    Serial1.setFIFOSize(256);
+    Serial1.begin(115200);
     Serial.begin(115200);
+#if defined(USE_TINYUSB)
+    // TinyUSB may already have presented the CDC-only descriptor to the host.
+    TinyUSBDevice.detach();
+    webUsb.setStringDescriptor("UNIT Smart Home WebUSB");
+    webUsb.begin();
+    delay(20);
+    TinyUSBDevice.attach();
+#endif
 
     // Configuracion guardada
     loadSettings();
@@ -3198,13 +4587,14 @@ void setup() {
     // Boton tactil (timbre)
     pinMode(TOUCH_PIN, INPUT);
 
-    // Receptor IR (sin LED de realimentacion)
-    IrReceiver.begin(IR_PIN, DISABLE_LED_FEEDBACK);
-
     // Sensor de flama
     pinMode(FLAME_PIN, INPUT);
     flameRaw = readFlame();
     flameChangeTs = millis();
+
+    // Fotoresistor
+    analogReadResolution(10);
+    sampleAmbientLight();
 
     // I2C0
     Wire.setSDA(SDA_PIN);
@@ -3213,21 +4603,16 @@ void setup() {
     Wire.setClock(I2C_FREQ);
 
     // PCA9685
-    pcaBegin();
-    closeDoor();
-    fanHardStop();
+    pcaBootOk = pcaBegin();
+    if (!assemblyTest) {
+        closeDoor();
+        fanHardStop();
+    }
 
     // OLED
-    if (!display.begin(
-            SSD1306_SWITCHCAPVCC,
-            OLED_ADDR, true, false)) {
-
-        Serial.println("OLED error");
-
-        while (true) {
-            delay(100);
-        }
-    }
+    Wire.beginTransmission(OLED_ADDR);
+    const bool oledAcknowledged = Wire.endTransmission() == 0;
+    oledBootOk = oledAcknowledged && display.begin(SSD1306_SWITCHCAPVCC, OLED_ADDR, true, false);
 
     // SPI0
     SPI.setRX(RFID_MISO);
@@ -3242,6 +4627,7 @@ void setup() {
     rfid.PCD_SetAntennaGain(
         MFRC522::RxGain_max
     );
+    rfidBootVersion = rfid.PCD_ReadRegister(MFRC522::VersionReg);
 
     // Encoder
     pinMode(ENC_CLK, INPUT_PULLUP);
@@ -3264,31 +4650,60 @@ void setup() {
         CHANGE
     );
 
-    drawMenu();
+    if (assemblyTest) return;
+    if (oledBootOk) drawMenu();
     displayDirty = false;
 
     playMelody(MELODY(MEL_START));
-
-    Serial.print("UNIT Smart Home Ready - tarjetas: ");
-    Serial.println(settings.cardCount);
+    lastActivityMs = millis();
 }
 
 // =====================================
 // LOOP
 // =====================================
 void loop() {
+    if (assemblyTest) {
+        processBuzzer();
+        processAht10();
+        if (Serial) {
+            usbSession = &serialSession;
+            processSerialCommands(true);
+        } else {
+            serviceUsbSession(serialSession, false, true);
+            serialLedTest.duration = 0;
+            serialOledTest.duration = 0;
+        }
+        processLeds();
+        if (oledBootOk) processDisplay();
+        return;
+    }
 
-    processIR();
     processBuzzer();
     processFlame();
     processSecurity();
     processRain();
     processTouch();
+    processAmbientLight();
+    processAht10();
+    const bool usbConnected = serviceUsb(true);
     processFan();
     processDoor();
     processEncoder();
     processRFID();
     processScreen();
+    if (screen == SCR_MENU && !alarmActive && secState == SEC_OFF &&
+        !doorOpen && fanCurrent == fanTarget && !seqActive &&
+        buttonRaw == HIGH && buttonStable == HIGH &&
+        millis() - lastActivityMs >= CLIMATE_IDLE_MS) {
+        goScreen(SCR_CLIMATE_IDLE);
+    }
+    if (alarmActive || secState == SEC_ALARM) {
+        serialLedTest.duration = 0;
+        serialOledTest.duration = 0;
+    } else if (!usbConnected) {
+        if (!serialLedTest.fromUart) serialLedTest.duration = 0;
+        if (!serialOledTest.fromUart) serialOledTest.duration = 0;
+    }
     processLeds();
-    processDisplay();
+    if (oledBootOk) processDisplay();
 }

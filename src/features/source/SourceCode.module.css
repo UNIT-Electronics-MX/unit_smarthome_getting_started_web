@@ -1,15 +1,27 @@
-.browser { display: grid; gap: 16px; min-inline-size: 0; }
-.download { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 12px; }
-.download p { margin: 8px 0 0; color: var(--muted); }
-.primary { display: inline-block; padding: 10px 14px; border-radius: 8px; background: var(--unit-orange); color: var(--unit-on-orange); font-weight: 750; text-decoration: none; }
-.select { display: grid; gap: 5px; min-inline-size: 0; inline-size: min(100%, 460px); }
-.select span { font-size: .875rem; font-weight: 700; }
-.select select { inline-size: 100%; padding: 9px 30px 9px 11px; border: 1px solid var(--line-strong); border-radius: 8px; background: var(--surface); }
-.reader { min-inline-size: 0; overflow: hidden; border: 1px solid var(--line); border-radius: 10px; background: var(--code-bg); }
-.fileBar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 14px; padding: 9px 13px; border-block-end: 1px solid var(--line); font-size: .875rem; }
+.browser { display: grid; gap: 14px; min-inline-size: 0; }
+.files { display: flex; flex-wrap: wrap; gap: 8px; }
+.files button { display: grid; gap: 2px; padding: 9px 14px; border: 1px solid var(--line-strong); border-radius: 10px; background: var(--surface); color: var(--ink); text-align: start; cursor: pointer; }
+.files button:hover { border-color: var(--copper); }
+.files button span { color: var(--muted); font: .82rem/1.3 var(--font-mono); }
+.files button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
+.files button[aria-pressed="true"] span { color: #cbd3e1; }
+.about { display: grid; gap: 4px; max-inline-size: 85ch; }
+.about p, .original { margin: 0; }
+.original { color: var(--muted); font-size: .9rem; }
+
+/* El visor es siempre oscuro y define todos sus colores: no depende del tema del sistema. */
+.reader { color-scheme: dark; min-inline-size: 0; overflow: hidden; border-radius: 10px; background: #111624; color: #e6ebf5; }
+.fileBar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; padding: 9px 13px; border-block-end: 1px solid #333c51; font-size: .875rem; }
 .fileBar span { font-family: var(--font-mono); overflow-wrap: anywhere; }
-.reader pre { margin: 0; padding: 12px 0; max-block-size: 440px; overflow: auto; font-size: .875rem; tab-size: 4; }
+.fileBar a { color: #ffab70; }
+.fileBar .primary { padding: 7px 12px; border-radius: 8px; background: var(--unit-orange); color: var(--unit-on-orange); font-weight: 700; text-decoration: none; }
+.reader pre { margin: 0; padding: 12px 0; max-block-size: max(440px, 68vh); overflow: auto; font-size: .875rem; tab-size: 4; }
 .reader pre:focus-visible { outline-offset: -2px; }
 .reader p { margin: 0; padding: 12px; }
 .line { display: block; min-block-size: 1lh; padding-inline-end: 14px; }
-.number { display: inline-block; min-inline-size: 4.5em; margin-inline-end: 12px; padding-inline-end: 8px; text-align: end; color: var(--muted); border-inline-end: 1px solid var(--line); user-select: none; }
+.lineNumber { display: inline-block; min-inline-size: 4.5em; margin-inline-end: 12px; padding-inline-end: 8px; text-align: end; color: #8c98b3; border-inline-end: 1px solid #333c51; user-select: none; }
+.comment { color: #93a1bd; }
+.string { color: #a5dba0; }
+.directive { color: #ff9ccf; }
+.keyword { color: #8fb8ff; }
+.number { color: #ffbe7a; }

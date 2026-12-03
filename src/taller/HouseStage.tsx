@@ -116,7 +116,7 @@ export function HouseStage({ assembled, view, scale, lit = false, highlight = tr
 
 const NAMES: Partial<Record<Pick, string>> = {
   servo: "Servo SG90", neo: "NeoPixel", oled: "Pantalla OLED", buzzer: "Buzzer", rfid: "Lector RFID", enc: "Encoder",
-  flame: "Sensor de flama", pir: "Sensor PIR", touch: "Botón táctil", rain: "Sensor de lluvia", ir: "Receptor IR",
+  flame: "Sensor de flama", touch: "Botón táctil", rain: "Sensor de lluvia",
   ldr: "Fotoresistor", dualmcu: "DualMCU ONE", shield: "Sensor Shield", hub: "Hub I2C", pca: "PCA9685", aht: "AHT10", motor: "Ventilador",
 };
 

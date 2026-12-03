@@ -1,8 +1,10 @@
+import workshopSketch from "../duino/duino.ino?url";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Section } from "@/ui/Section";
 import { EspFlasher } from "@/features/flasher/EspFlasher";
 import { loadManifest, firmwareUrl, type FirmwareManifest } from "@/features/flasher/manifest";
 import { PinMap } from "@/features/pinmap/PinMap";
+import { PcaChannelMap } from "./taller/PcaChannelMap";
 import { Checklist } from "@/features/checklist/Checklist";
 import { ComponentGuide } from "@/features/components/ComponentGuide";
 import { AssemblyGuide } from "@/features/assembly/AssemblyGuide";
@@ -10,7 +12,7 @@ import { CadBrowser } from "@/features/cad/CadBrowser";
 import { FirmwareSources } from "@/features/source/SourceCode";
 import { ThemeSelect } from "@/ui/ThemeSelect";
 import {
-  DELICATE, DUALMCU_REPO, FIRMWARE, FIRST_TEST, NEEDS, REPO, RULES, SERVO, SHOP,
+  DELICATE, DUALMCU_REPO, FIRMWARE, FIRST_TEST, NEEDS, REPO, RULES, SERVO, SERVO_POWER_NOTE, SHOP,
   TROUBLE, VALIDATE, WIKI, img,
 } from "@/content/kit";
 import s from "./ManualApp.module.css";
@@ -141,6 +143,7 @@ export function ManualApp() {
           <div className={s.resourceLinks}><a href="#codigo">Código y descarga para Arduino IDE</a></div>
           <details className={s.details}>
             <summary>{FIRMWARE.ide.title}</summary>
+            <p><a href={workshopSketch} download="duino.ino">Descargar sketch RP2040 del taller</a></p>
             <p>{FIRMWARE.ide.boards} <a href={DUALMCU_REPO}>Consulta el README de DualMCU ONE</a>.</p>
             <div className={s.two}>
               <div><h4>Librerías RP2040</h4><ul className={s.chips}>{FIRMWARE.ide.libsRp.map((item) => <li key={item}>{item}</li>)}</ul></div>
@@ -153,8 +156,8 @@ export function ManualApp() {
 
         {page === "servo" && <Section id="servo" primary eyebrow="Etapa 02" title="Centra el servo antes de montar la puerta" lead={SERVO.intro}>
           <div className={s.mediaSplit}>
-            <img className={s.diagram} src={img("servo.png")} alt="Conexión mínima para centrar el servo SG90" loading="lazy" />
-            <div><ol className={s.steps}>{SERVO.steps.map((item) => <li key={item}>{item}</li>)}</ol><p className={s.warnBox}>{SERVO.fail}</p></div>
+            <PcaChannelMap module="servo" />
+            <div><ol className={s.steps}>{SERVO.steps.map((item) => <li key={item}>{item}</li>)}</ol><p className={s.warnBox}>{SERVO_POWER_NOTE}</p><p className={s.warnBox}>{SERVO.fail}</p></div>
           </div>
         </Section>}
 
@@ -176,7 +179,7 @@ export function ManualApp() {
         </Section>}
 
         {page === "cuidado" && <Section id="cuidado" primary title="Conexiones que debes revisar" lead="Comprueba la polaridad, el voltaje y el sentido de la señal antes de energizar.">
-          <div className={s.delicate}>{DELICATE.map((item) => <article key={item.id} className={s.careCard}><img src={img(item.image)} alt={`Diagrama de ${item.title}`} loading="lazy" /><div><h3>{item.title}</h3><ul className={s.bullets}>{item.points.map((point) => <li key={point}>{point}</li>)}</ul></div></article>)}</div>
+          <div className={s.delicate}>{DELICATE.map((item) => <article key={item.id} className={s.careCard}><img src={img(item.image)} alt={item.title} loading="lazy" /><div><h3>{item.title}</h3><ul className={s.bullets}>{item.points.map((point) => <li key={point}>{point}</li>)}</ul></div></article>)}</div>
         </Section>}
 
         {page === "checklist" && <Section id="checklist" primary eyebrow="Etapa 05" title="Verifica antes del primer encendido" lead="Completa los ocho puntos con la casa todavía abierta. El estado se guarda en este navegador.">

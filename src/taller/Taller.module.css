@@ -81,7 +81,7 @@
 }
 .modelToolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px; border-block-end: 1px solid var(--tile-border); }
 .modelToolbar > .tool { min-block-size: 34px; }
-.viewSwitch { display: inline-flex; gap: 4px; padding: 2px; border: 1px solid var(--tile-border); border-radius: 10px; }
+.viewSwitch { display: inline-flex; flex-wrap: wrap; gap: 4px; padding: 2px; border: 1px solid var(--tile-border); border-radius: 10px; }
 .viewSwitch .tool { min-block-size: 32px; }
 .viewSwitch .tool[aria-pressed="true"] { background: var(--navy); border-color: var(--navy); color: #fff; }
 /* Pestañas 3D / vista original de los primeros pasos: llenan el escenario. */
@@ -140,6 +140,24 @@
 .stepTile[aria-current="step"] .stepNum { color: var(--yellow-ink); }
 .stepName { font: 500 .78rem/1.2 var(--font-body); }
 
+/* ---------- Prueba por USB: los pasos pasan a un menú lateral ---------- */
+.app[data-usb] { grid-template-rows: auto minmax(0, 1fr); }
+.lessonHead { flex-wrap: wrap; }
+.lessonHead > div { flex: 1 1 0; min-inline-size: 0; }
+.lessonTabs { flex: 1 0 100%; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--track); }
+.lessonTabs a { flex: 1; padding: 8px 10px; border-radius: 9px; color: var(--muted); text-align: center; text-decoration: none; font: 600 .9rem/1.2 var(--font-body); }
+.lessonTabs a:hover { color: var(--ink); }
+.lessonTabs a[aria-current] { background: var(--surface); color: var(--ink); }
+.menuButton { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--warm-line); border-radius: 12px; background: var(--surface); color: var(--navy); cursor: pointer; }
+.menuButton:hover { background: var(--tile); }
+.menuButton svg { inline-size: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.timeline[popover] { position: fixed; inset: 12px 12px 12px auto; inline-size: min(340px, calc(100vw - 24px)); block-size: auto; max-block-size: none; margin: 0; overflow-y: auto; }
+.timeline[popover]::backdrop { background: rgb(17 24 39 / .35); }
+.timeline[popover] .strip { flex-direction: column; padding: 2px; overflow: visible; }
+.timeline[popover] .strip li { flex: none; flex-direction: column; }
+.timeline[popover] .phaseLabel { position: static; margin-block: 10px 6px; }
+.timeline[popover] .stepTile { grid-template-columns: 2em 1fr; align-items: center; border-block-start-width: 1px; border-inline-start: 3px solid var(--phase); }
+
 /* ---------- Páginas extra ---------- */
 .extra { padding: 20px clamp(16px, 3vw, 36px) 32px; overflow-y: auto; }
 .back { display: inline-block; margin-block-end: 10px; color: var(--navy); font-weight: 600; text-decoration: none; }
@@ -156,3 +174,29 @@
 .careCard img { inline-size: 100%; border-radius: 8px; background: #fff; }
 .careCard h3 { margin: 0 0 4px; font: 600 1rem/1.2 var(--font-head); }
 .careCard ul { margin: 0; padding-inline-start: 18px; font-size: .88rem; }
+
+.app[data-monitor] {
+  min-block-size: 0;
+  block-size: 100dvh;
+  grid-template: auto minmax(0, 1fr) / minmax(0, 1fr);
+}
+
+.monitor {
+  display: grid;
+  min-block-size: 0;
+  padding: clamp(8px, 1.4vw, 18px);
+  overflow: hidden;
+}
+
+@media (max-width: 640px) {
+  /* En el celular se desplaza la página completa, no un recuadro interior. */
+  .app[data-monitor] { block-size: auto; }
+  .monitor { overflow: visible; }
+  .app[data-monitor] .topbar { gap: 6px; }
+  .app[data-monitor] .nav {
+    max-inline-size: 100%;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+  }
+  .app[data-monitor] .nav a { white-space: nowrap; }
+}

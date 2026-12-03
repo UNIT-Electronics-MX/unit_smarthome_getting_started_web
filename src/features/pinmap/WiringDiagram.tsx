@@ -2,7 +2,7 @@ import { useSyncExternalStore, useState } from "react";
 import { PCA9685_TOP } from "@/content/cad";
 import { SHIELD_ROWS, SHIELD_TERMINALS, type ModuleInfo, type ShieldTerminal, type Wire } from "@/content/kit";
 import { PARTS, partForTarget, targetTitle } from "./partArt";
-import { partImage, type PartKey } from "@/content/partImages";
+import { partImage, partPhoto, type PartKey } from "@/content/partImages";
 import { NeoChain } from "./NeoChain";
 import s from "./WiringDiagram.module.css";
 
@@ -297,7 +297,8 @@ function ModuleWiring({ module }: { module: ModuleInfo }) {
 /** Identificación visual de la pieza y lista de terminales del diagrama. */
 function Board({ part, x, y, w, h, art }: { part: PartKey; x: number; y: number; w: number; h: number; art: number }) {
   const { pcb, art: draw } = PARTS[part];
-  const picture = partImage(part);
+  const photo = part === "rfid" ? partPhoto(part) : undefined;
+  const picture = photo ? { src: photo, kind: "photo" } : partImage(part);
   const k = Math.min(1, w / 172);
   const cx = x + w / 2;
   return (
@@ -305,7 +306,11 @@ function Board({ part, x, y, w, h, art }: { part: PartKey; x: number; y: number;
       <rect className={s.box} x={x} y={y} width={w} height={h} rx={10} />
       {art > 0 && <>
         <rect className={s.artFrame} data-kind={picture?.kind} x={x + 6} y={y + 6} width={w - 12} height={art - 6} rx={6} />
-        {picture
+        {photo ? (
+          <svg x={x + 15} y={y + 9} width={w - 30} height={art - 12} viewBox="125 313 397 265">
+            <image href={photo} width={640} height={640} />
+          </svg>
+        ) : picture
           ? <image href={part === "pca" ? PCA9685_TOP : picture.src} x={x + 15} y={y + 9} width={w - 30} height={art - 12} preserveAspectRatio="xMidYMid meet" />
           : draw && <g transform={`translate(${cx} ${y + 4}) scale(${k}) translate(${-cx} ${-(y + 4)})`}>{draw(cx, y + 4)}</g>}
       </>}

@@ -83,7 +83,7 @@ export const PIECES: Piece[] = [
 
   /* 6 · Pared E (lado izquierdo; se ve con la casa girada) */
   { id: "paredE", label: "Pared E", step: 6, color: MDF, box: box(0, 0, B, T, D - T, H), decals: [
-    { face: "-x", kind: "board", part: "pir", x: 2.6, y: 1.6, w: 3.4, h: 3.4, pick: "pir" },
+
     { face: "-x", kind: "board", part: "touch", x: 8.6, y: 2.2, w: 2.6, h: 2.6, pick: "touch" },
     { face: "-x", kind: "letter", text: "E", x: 1.4, y: 8.2, w: 1.1, h: 1.4 },
   ] },
@@ -92,7 +92,7 @@ export const PIECES: Piece[] = [
   { id: "panelF", label: "Panel F", step: 7, color: MDF, box: box(-0.5, -0.5, H, W + 0.5, D + 0.5, R), float: { until: 9, dz: 7 }, decals: [
     { face: "+z", kind: "board", part: "plate", x: 7.0, y: 8.2, w: 6.6, h: 5.6, pick: "rain" },
     { face: "+z", kind: "board", part: "rain", x: 14.2, y: 4.2, w: 3.2, h: 2.4, pick: "rain" },
-    { face: "+z", kind: "board", part: "ir", x: 14.6, y: 7.6, w: 2.2, h: 2.4, pick: "ir" },
+
     { face: "+z", kind: "board", part: "ldr", x: 18.0, y: 3.2, w: 2.0, h: 2.6, pick: "ldr" },
     { face: "+z", kind: "slots", x: 1, y: 1, w: W - 1, h: D - 1 },
   ] },

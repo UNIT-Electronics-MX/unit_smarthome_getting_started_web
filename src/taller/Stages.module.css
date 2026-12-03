@@ -37,6 +37,8 @@
   display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px;
 }
 .reference[data-preview] { grid-template-columns: minmax(0, 1fr) clamp(160px, 25%, 210px); }
+.reference[data-split] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.gallery[data-toolbar] { grid-template-rows: auto minmax(0, 1fr) auto; }
 .gallery { min-inline-size: 0; min-block-size: 0; display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 10px; }
 .frame {
   margin: 0; min-block-size: 0; min-inline-size: 0;

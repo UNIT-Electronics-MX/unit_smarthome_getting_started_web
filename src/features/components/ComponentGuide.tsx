@@ -24,8 +24,8 @@ function photo(name: string) {
 
 function diagrams(module: ModuleInfo) {
   if (module.id === "rfid" || module.id === "servo") return module.diagram ? [img(module.diagram)] : [];
+  if (module.id === "motor") return [photo("dcmotor_propeller")];
   const main = photo(`${module.id}-pinout`);
-  if (module.id === "pca") return [main, photo("pca-power-pinout")];
   if (module.id === "neo") return [main, img("neopixel.png")];
   return [main];
 }
@@ -243,7 +243,6 @@ function ComponentPinout({ module }: { module: ModuleInfo }) {
             {illustrations.map((url, index) => (
               <div key={url}><ExpandableImage src={url} title={`Ilustración ${illustrations.length > 1 ? `${index + 1} ` : ""}de ${module.name}`} /></div>
             ))}
-            {module.id === "motor" && <div><ExpandableImage src={photo("dcmotor_propeller")} title="Motor DC con hélice" /></div>}
           </div>
         </section>
       )}

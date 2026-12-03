@@ -80,7 +80,9 @@
   border-block-start: 1px solid var(--line);
   scroll-margin-block-start: var(--anchor-offset);
 }
-.resources ul { list-style: none; margin: 6px 0 0; padding: 0; }
+.resources :is(.connectionList, .modelList) { list-style: none; margin: 6px 0 0; padding: 0; }
+.connectionNotes { margin: 6px 0 12px; padding-inline-start: 1.25rem; }
+.resources > div { min-inline-size: 0; }
 .connectionList { display: grid; gap: 5px; }
 .connectionList li {
   display: grid;
@@ -98,6 +100,12 @@
 
 .hubDiagram { display: block; inline-size: 100%; block-size: auto; border-radius: var(--radius-m); }
 .pinoutDetail { display: grid; gap: 12px; min-inline-size: 0; }
+.wiringLayout { display: grid; gap: 14px; }
+.shieldMap { display: grid; gap: 6px; min-inline-size: 0; }
+.shieldMap h4 { margin: 0; }
+@media (min-width: 960px) {
+  .wiringLayout { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); align-items: start; }
+}
 .destination { margin: 0; color: var(--muted); }
 .compatibility {
   display: grid;
@@ -139,10 +147,6 @@
 
 @media (max-width: 1070px) {
   .body { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-}
-
-@media (min-width: 960px) {
-  .resources[data-models] { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
 }
 
 @media (max-width: 740px) {

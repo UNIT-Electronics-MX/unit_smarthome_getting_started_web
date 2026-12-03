@@ -7,11 +7,11 @@ set -euo pipefail
 SRC="${1:?ruta al repositorio unit_kit_smarthome}"
 OUT="${2:-public/firmware}"
 ESP_SKETCH="$SRC/software/ESP32/Smart_Home_App_ESP_COMV4"
-RP_SKETCH="$SRC/software/RP2040/Smart_Home_RP_V1"
+RP_SKETCH="$(cd "$(dirname "${BASH_SOURCE[0]}")/../duino" && pwd)"
 
 # Placas. ESP32-WROOM-32 de la DualMCU ONE con la tabla de particiones por defecto (LittleFS en 0x290000, 0x160000).
 ESP_FQBN="esp32:esp32:esp32"
-RP_FQBN="rp2040:rp2040:rpipico"   # Verificar contra el paquete de UNIT si la DualMCU ONE necesita otra variante.
+RP_FQBN="rp2040:rp2040:rpipico:usbstack=tinyusb"   # Verificar contra el paquete de UNIT si la DualMCU ONE necesita otra variante.
 FS_OFFSET=0x290000
 FS_SIZE=0x160000
 
@@ -22,8 +22,8 @@ arduino-cli config add board_manager.additional_urls \
 arduino-cli core update-index
 arduino-cli core install esp32:esp32 rp2040:rp2040
 arduino-cli lib install \
-  "ArduinoJson" "Adafruit AHT10" "Adafruit GFX Library" "Adafruit SSD1306" "Adafruit NeoPixel" \
-  "Adafruit PWM Servo Driver Library" "IRremote" "MFRC522" "Async TCP" "ESP Async WebServer"
+  "ArduinoJson" "Adafruit GFX Library" "Adafruit SSD1306" "Adafruit NeoPixel" \
+  "MFRC522" "Async TCP" "ESP Async WebServer"
 
 BUILD="$(mktemp -d)"
 mkdir -p "$OUT/esp32" "$OUT/rp2040"
@@ -37,9 +37,9 @@ MKLITTLEFS="$(find "$HOME/.arduino15/packages/esp32/tools" -type f -name mklittl
 
 echo "== RP2040"
 arduino-cli compile --fqbn "$RP_FQBN" --output-dir "$BUILD/rp2040" "$RP_SKETCH"
-cp "$BUILD/rp2040/Smart_Home_RP_V1.ino.uf2" "$OUT/rp2040/smarthome-rp2040.uf2"
+cp "$BUILD/rp2040/duino.ino.uf2" "$OUT/rp2040/smarthome-rp2040.uf2"
 
-VERSION="$(git -C "$SRC" rev-parse --short HEAD 2>/dev/null || echo local)"
+VERSION="$(git -C "$RP_SKETCH" rev-parse --short HEAD 2>/dev/null || echo local)"
 cat > "$OUT/manifest.json" <<JSON
 {
   "version": "$VERSION",

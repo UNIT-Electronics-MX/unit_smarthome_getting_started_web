@@ -5,7 +5,7 @@ export type PartKey = ModuleId | "hub" | "shield" | "plate" | "dcmotor" | "dualm
 
 const PHOTOS: Partial<Record<PartKey, string>> = {
   ldr: "photoresistor", enc: "encoder", neo: "neopixel", touch: "button",
-  buzzer: "buzzer", pir: "pir", flame: "flame", rain: "rain", ir: "ir",
+  buzzer: "buzzer", flame: "flame", rain: "rain",
   aht: "temp_hum", pca: "pca9685", servo: "sg90", shield: "shield",
   oled: "oled", rfid: "rfid", motor: "mx1508", dcmotor: "dcmotor_propeller",
   dualmcu: "dualmcu", hub: "hub",

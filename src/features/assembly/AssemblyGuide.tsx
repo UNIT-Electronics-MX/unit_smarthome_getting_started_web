@@ -1,21 +1,18 @@
 import { useState } from "react";
 import { CAD_MODELS } from "@/content/cad";
-import { MODULES, img, type ModuleInfo } from "@/content/kit";
+import { MODULES, img } from "@/content/kit";
 import { CadModelButton } from "@/features/cad/CadBrowser";
 import { PinMap } from "@/features/pinmap/PinMap";
-import { PinoutDetail } from "@/features/pinmap/PinoutDetail";
 import { ExpandableImage } from "@/ui/ExpandableImage";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
-import { AssemblyWiringReview, HubConnection } from "./AssemblyConnections";
+import { AssemblyWiringReview, HubConnection, ModuleWiring } from "./AssemblyConnections";
 import { ASSEMBLY_STEPS, type AssemblyStep } from "./assemblySteps";
 import s from "./AssemblyGuide.module.css";
 
 const stepLink = (id: string) => `#armado/${id}`;
 
-type Popup =
-  { kind: "pinout"; title: string; module: ModuleInfo }
-  | { kind: "hub" | "shield" | "review"; title: string };
+type Popup = { kind: "hub" | "shield"; title: string };
 
 export function AssemblyGuide({ stepId }: { stepId?: string }) {
   const index = Math.max(0, ASSEMBLY_STEPS.findIndex(({ id }) => id === stepId));
@@ -106,45 +103,28 @@ function AssemblyStage({ step }: { step: AssemblyStep }) {
         </div>
       </div>
 
-      {(modules.length > 0 || step.wiring || models.length > 0) && (
-        <div className={s.resources} id="assembly-connections" tabIndex={-1} data-models={models.length > 0 || undefined}>
-          {(modules.length > 0 || step.wiring) && (
+      {(modules.length > 0 || step.wiring || step.connections || models.length > 0) && (
+        <div className={s.resources} id="assembly-connections" tabIndex={-1}>
+          {(modules.length > 0 || step.wiring || step.connections) && (
             <div>
               <h3>Conexiones de este paso</h3>
-              <ul className={s.connectionList}>
-                {step.wiring === "control" && (
+              {step.connections && <ul className={s.connectionNotes}>
+                {step.connections.map((connection) => <li key={connection}>{connection}</li>)}
+              </ul>}
+              {modules.length > 0 && <ModuleWiring modules={modules} showStepRows />}
+              {step.wiring === "review" && <AssemblyWiringReview />}
+              {step.wiring === "control" && (
+                <ul className={s.connectionList}>
                   <li>
                     <div><strong>DualMCU ONE y Hub I2C</strong><span>Cable Qwiic a Qwiic desde el conector RP2040</span></div>
                     <button type="button" className={buttons.button} aria-haspopup="dialog" onClick={() => setPopup({ kind: "hub", title: "Conexión del Hub I2C" })}>Ver diagrama</button>
                   </li>
-                )}
-                {modules.map((module) => (
-                  <li key={module.id}>
-                    <div><strong>{module.name}</strong><span>{module.where}</span></div>
-                    <button
-                      type="button"
-                      className={buttons.button}
-                      aria-haspopup="dialog"
-                      aria-label={`Ver pinout de ${module.name}`}
-                      onClick={() => setPopup({ kind: "pinout", title: module.name, module })}
-                    >
-                      Ver pinout
-                    </button>
-                  </li>
-                ))}
-                {step.wiring === "control" && (
                   <li>
                     <div><strong>Sensor Shield V5.0</strong><span>Filas S, V y G y pines reservados</span></div>
                     <button type="button" className={buttons.button} aria-haspopup="dialog" onClick={() => setPopup({ kind: "shield", title: "Mapa de la Sensor Shield" })}>Ver mapa</button>
                   </li>
-                )}
-                {step.wiring === "review" && (
-                  <li>
-                    <div><strong>Cableado del kit</strong><span>Destinos y voltajes por componente</span></div>
-                    <button type="button" className={buttons.button} aria-haspopup="dialog" onClick={() => setPopup({ kind: "review", title: "Cableado del kit" })}>Revisar conexiones</button>
-                  </li>
-                )}
-              </ul>
+                </ul>
+              )}
             </div>
           )}
           {models.length > 0 && (
@@ -161,10 +141,8 @@ function AssemblyStage({ step }: { step: AssemblyStep }) {
       )}
       {popup && (
         <ManualDialog title={popup.title} onClose={() => setPopup(undefined)}>
-          {popup.kind === "pinout" && <PinoutDetail module={popup.module} />}
           {popup.kind === "hub" && <HubConnection />}
           {popup.kind === "shield" && <PinMap showComponentLink={false} />}
-          {popup.kind === "review" && <AssemblyWiringReview />}
         </ManualDialog>
       )}
     </>

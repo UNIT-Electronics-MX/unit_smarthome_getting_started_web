@@ -69,16 +69,12 @@
   border: 1px solid #bad9ca; border-radius: 12px; background: #eef6ef; color: var(--ink-soft);
 }
 .stepWiring h3 { margin: 0; font: 600 1.05rem/1.2 var(--font-head); color: #195b4a; scroll-margin-block-start: 12px; }
-.moduleWiring { min-inline-size: 0; border: 1px solid #cadbd0; border-radius: 9px; background: #fff; }
-.moduleWiring summary {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px;
-  cursor: pointer; font-weight: 700; color: var(--navy);
+.moduleWiring {
+  min-inline-size: 0; padding: 8px 10px; text-align: start; cursor: pointer; font-weight: 700;
+  color: var(--navy); border: 1px solid #cadbd0; border-radius: 9px; background: #fff;
 }
-.moduleWiring summary::-webkit-details-marker { display: none; }
-.moduleWiring summary::after { content: "+"; flex: none; color: #195b4a; font-size: 1.2rem; }
-.moduleWiring[open] summary::after { content: "−"; }
+.moduleWiring:hover { border-color: #195b4a; }
 .moduleWiring small { display: block; color: var(--muted); font-size: .875rem; font-weight: 500; }
-.modulePinout { min-inline-size: 0; padding: 0 9px 10px; }
 
 /* Ficha de pieza */
 .back { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 10px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--tile-border); background: var(--tile); color: var(--navy); font-weight: 600; cursor: pointer; }

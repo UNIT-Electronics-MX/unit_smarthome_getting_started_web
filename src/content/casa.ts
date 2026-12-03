@@ -19,7 +19,7 @@ export const CASA_STEP_PARTS: Record<number, readonly string[]> = {
     "Electronica/C, I, J - Electronica/AR0452 - Display Oled Azul 128x64 0.96\" I2C SSD1306", "Cableado/C - Cableado",
   ],
   5: ["MDF/MDF- D - Lateral-Der", "Electronica/D - Electronica", "Tornilleria/D", "Cableado/D - Cableado"],
-  6: ["MDF/MDF- E - Lateral-Izq", "Electronica/E - Electronica", "Tornilleria/E", "Cableado/E - Cableado", "Impresion3D/MontajePIR"],
+  6: ["MDF/MDF- E - Lateral-Izq", "Electronica/E - Electronica", "Tornilleria/E", "Cableado/E - Cableado"],
   7: ["MDF/MDF - F - Techo", "Electronica/F - Electronica", "Tornilleria/F", "Cableado/F - Cableado"],
   8: ["MDF/MDF - Q - ParedIntermedia", "Electronica/Q - Electronica", "Tornilleria/Q", "Cableado/HUB I2C", "Cableado/PCA96857"],
   10: [
@@ -31,8 +31,19 @@ export const CASA_STEP_PARTS: Record<number, readonly string[]> = {
   11: ["MDF/MDF- B - Atras", "MDF/Llaves", "Tornilleria/B"],
 };
 
-/** Nodos que nunca se muestran (geometría de referencia del CAD). */
-export const CASA_HIDDEN = ["Planos de corte"];
+/** Geometría de referencia y módulos reservados para futuras versiones. */
+export const CASA_HIDDEN = [
+  "Planos de corte",
+  "Electronica/E - Electronica/AR1533 - HC-SR505 Mini Sensor de Movimiento PIR",
+  "Cableado/E - Cableado/PIR",
+  "Impresion3D/MontajePIR",
+  "Tornilleria/E/Tornillo de cabeza plana ranurada DIN 84 - M3 x 8 Acero 4.6 Normal",
+  "Tornilleria/E/Tuerca fina hexagonal DIN 439-2 - M3 x 0.5 Acero 6 Normal",
+  "Electronica/F - Electronica/AR0831 - Sensor IR HX1838 con Control Inalambrico",
+  "Cableado/F - Cableado/Infrarrojo",
+  "Tornilleria/F/Tornillo de cabeza plana ranurada DIN 84 - M2 x 8 Acero 4.6 Normal",
+  "Tornilleria/F/Tuerca fina hexagonal DIN 439-2 - M2 x 0.4 Acero 6 Normal",
+];
 
 /** Normaliza un nombre de nodo del GLB: quita el sufijo de instancia y espacios sobrantes. */
 export const casaSegment = (name: string) => name.replace(/:\d+$/, "").trim();
@@ -58,10 +69,8 @@ export const CASA_PART_NODES: Record<string, readonly string[]> = {
   enc: ["Electronica/D - Electronica/AR0056 - Encoder Rotativo KY-040", "Cableado/D - Cableado/Encoder"],
   rfid: ["Electronica/D - Electronica/AR0069 - RC522 Módulo RFID Lectura y Escritura v1", "Cableado/D - Cableado/RFID"],
   touch: ["Electronica/E - Electronica/AR0326 - TTP223B Botón Táctil CapacitivoB", "Cableado/E - Cableado/BotonCapacitivo"],
-  pir: ["Electronica/E - Electronica/AR1533 - HC-SR505 Mini Sensor de Movimiento PIR", "Cableado/E - Cableado/PIR"],
   ldr: ["Electronica/F - Electronica/AR0036 - Sensor Foto Resistor KY-018", "Cableado/F - Cableado/Fotorresistor"],
   rain: ["Electronica/F - Electronica/AR0394 - FC-37 Sensor de Lluvia para Arduino", "Cableado/F - Cableado/Lluvia"],
-  ir: ["Electronica/F - Electronica/AR0831 - Sensor IR HX1838 con Control Inalambrico", "Cableado/F - Cableado/Infrarrojo"],
   motor: [
     "Electronica/F - Electronica/AR0398 - Doble Puente H Mx1508", "Electronica/M, N, P - Electronica/AR4592 - Motor con Hélice de 72mm v1",
     "Cableado/MotorDC",

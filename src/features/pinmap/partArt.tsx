@@ -73,17 +73,6 @@ export const PARTS: Record<PartKey, Part> = {
       </g>
     ),
   },
-  pir: {
-    pcb: "#2e7d32", edge: "#1c5520",
-    art: (cx, t) => (
-      <g>
-        <circle cx={cx} cy={t + 35} r={31} fill="#f4f4f1" stroke="#cfcfca" strokeWidth={2} />
-        {[[0, -14], [-12, -6], [12, -6], [-12, 8], [12, 8], [0, 15], [0, 0]].map(([dx, dy]) => (
-          <circle key={`${dx}${dy}`} cx={cx + dx!} cy={t + 35 + dy!} r={7} fill="none" stroke="#dededa" strokeWidth={1.5} />
-        ))}
-      </g>
-    ),
-  },
   flame: {
     pcb: "#c62828", edge: "#8a1717",
     art: (cx, t) => (
@@ -104,16 +93,6 @@ export const PARTS: Record<PartKey, Part> = {
         <circle cx={cx - 21} cy={t + 35} r={8} fill="#f1f1f1" />
         <rect x={cx + 6} y={t + 22} width={32} height={26} rx={2} fill="#141414" />
         {[0, 1, 2, 3].map((i) => <path key={i} d={`M${cx + 10 + i * 8} ${t + 18}v4M${cx + 10 + i * 8} ${t + 48}v4`} stroke={metal} strokeWidth={2} />)}
-      </g>
-    ),
-  },
-  ir: {
-    pcb: "#16181d", edge: "#3a3f4a",
-    art: (cx, t) => (
-      <g>
-        <rect x={cx - 18} y={t + 10} width={36} height={46} rx={4} fill="#0b0b0c" stroke="#3a3d44" strokeWidth={2} />
-        <circle cx={cx} cy={t + 30} r={11} fill="#1d1f24" stroke="#50545c" strokeWidth={2} />
-        <path d={`M${cx - 8} ${t + 56}V${t + 68}M${cx} ${t + 56}V${t + 68}M${cx + 8} ${t + 56}V${t + 68}`} stroke={metal} strokeWidth={2.5} />
       </g>
     ),
   },
