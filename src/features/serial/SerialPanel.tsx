@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import s from "./SerialPanel.module.css";
 import { AccessPanel, type Card, type AccessAttempt, type DoorMovement } from "./AccessPanel";
 import { DeviceIcon } from "./DeviceIcon";
@@ -17,6 +18,12 @@ type Session = {
   wireless: boolean;
   replyReceived?: boolean;
   assemblyReady?: boolean;
+  assemblyModeCheck?: boolean;
+  openFullDemo?: boolean;
+  helpRequest?: number;
+  helpTimeout?: number;
+  quietUnsupported?: Set<number>;
+  pendingCommands?: Set<number>;
   fanRequest?: { id: number; timeout: number };
   wifiSetupTimeout?: number;
   writeWifiSetup?: WirelessPort["writeWifiSetup"];
@@ -98,7 +105,7 @@ function stop(session: Session) {
   void session.reader?.cancel().catch(() => {});
 }
 
-export function SerialPanel({ assembly }: { assembly?: { modules: readonly ModuleId[]; finish: boolean } } = {}) {
+export function SerialPanel({ assembly }: { assembly?: { modules: readonly ModuleId[]; finish: boolean; available?: boolean; connectionTarget: HTMLElement | null } } = {}) {
   const { serial, bluetooth } = navigator as SerialNavigator & BluetoothNavigator;
   const sessionRef = useRef<Session | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
@@ -118,7 +125,9 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
   const [fanSpeed, setFanSpeed] = useState<number>();
   const [fan, setFan] = useState<{ pwm?: number; target?: number; configured?: number }>({});
   const [notice, setNotice] = useState("");
+  const [firmwareInfo, setFirmwareInfo] = useState("");
   const [assemblyReadings, setAssemblyReadings] = useState<Record<string, unknown>>();
+  const [assemblyMode, setAssemblyMode] = useState<boolean>();
   const [lines, setLines] = useState<string[]>([]);
   const [sensors, setSensors] = useState<Record<string, unknown>>({});
   const [history, setHistory] = useState<EnvironmentSample[]>([]);
@@ -188,7 +197,13 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     const activeSession = sessionRef.current;
     if (assembly && message.event === "response") {
       if (activeSession) activeSession.replyReceived = true;
-      if (message.cmd === "assembly.start") {
+      if (message.cmd === "assembly.mode") {
+        const mode = object(message.data)?.active;
+        if (message.ok === true && typeof mode === "boolean") setAssemblyMode(mode);
+        else if (message.error === "unknown_cmd" || message.error === "assembly_mode") {
+          void send({ cmd: "assembly.get" }, false);
+        }
+      } else if (message.cmd === "assembly.start") {
         if (activeSession && message.ok === true) {
           activeSession.assemblyReady = true;
           void send({ cmd: "assembly.get" }, false);
@@ -197,16 +212,23 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
             ? "El RP2040 no pudo guardar el modo de pruebas."
             : "Carga SmartHome_RP2040.ino actualizado y vuelve a conectar el RP2040.");
         }
-      } else if (message.cmd === "assembly.finish" && message.ok === true) {
-        if (activeSession) activeSession.rebooting = true;
-        setNotice("Pruebas terminadas. El RP2040 está reiniciando en modo normal. Abre Control de la casa para volver a conectarte.");
-        if (activeSession) stop(activeSession);
+      } else if (message.cmd === "assembly.finish" && message.ok === true && activeSession) {
+        activeSession.rebooting = object(message.data)?.rebooting !== false;
+        activeSession.openFullDemo = true;
+        stop(activeSession);
       } else if (message.cmd === "assembly.get") {
+        if (activeSession?.assemblyModeCheck) {
+          if (message.ok === true) setAssemblyMode(true);
+          else if (message.error === "unknown_cmd") void send({ cmd: "status.get" }, false);
+          return;
+        }
         if (message.ok === true) {
           setAssemblyReadings(object(message.data));
         } else {
           setNotice("El RP2040 no pudo leer los componentes. Desconecta y vuelve a conectar el panel de pruebas.");
         }
+      } else if (message.cmd === "status.get" && activeSession?.assemblyModeCheck && message.ok === true) {
+        setAssemblyMode(false);
       } else {
         setNotice(message.ok === true ? "Prueba enviada al RP2040." : `El RP2040 no pudo iniciar la prueba (${String(message.error)}).`);
       }
@@ -262,6 +284,14 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       if (/ACCESO (PERMITIDO|DENEGADO)/.test(message.message)) void send({ cmd: "access.log" });
     }
     if (message.event === "response") {
+      const id = typeof message.id === "number" ? message.id : undefined;
+      const quietUnsupported = id !== undefined && activeSession?.quietUnsupported?.delete(id);
+      const requested = id !== undefined && activeSession?.pendingCommands?.delete(id);
+      if (activeSession && id !== undefined && id === activeSession.helpRequest) {
+        const commands = object(message.data)?.commands;
+        startTelemetry(activeSession, message.ok === true && Array.isArray(commands) ? commands : undefined);
+        return;
+      }
       const fanRequest = activeSession?.fanRequest;
       if (activeSession && fanRequest && message.id === fanRequest.id) {
         window.clearTimeout(fanRequest.timeout);
@@ -269,8 +299,13 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       }
       if (message.ok === false) {
         const error = message.error;
+        if (error === "unknown_cmd" && (quietUnsupported || !requested)) return;
+        const rejectedCommand = typeof message.cmd === "string" ? message.cmd : undefined;
         const errors: Record<string, string> = {
-          unknown_cmd: "Comando desconocido. Carga el sketch actualizado del RP2040.",
+          unknown_cmd: rejectedCommand
+            ? `El RP2040 no reconoce el comando ${rejectedCommand}. Consulta «Ayuda del RP2040» en Serie.`
+            : "El RP2040 no reconoce el comando. Consulta el registro en Serie.",
+          assembly_mode: "El RP2040 sigue en modo de armado. Abre Enciende y prueba para terminar las pruebas.",
           card_editor_busy: "Cierra la edición de tarjetas en la pantalla OLED y vuelve a intentarlo.",
           fan_editor_busy: "Sal del ajuste de velocidad del ventilador en la OLED y vuelve a intentarlo.",
           boot_halted: "El firmware se detuvo al arrancar. El comando de reinicio sigue disponible.",
@@ -323,6 +358,9 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     }
     const data = object(message.data);
     if (message.ok === true && message.cmd === "status.get") {
+      if (typeof data?.firmware === "string" && typeof data.protocol === "number") {
+        setFirmwareInfo(`${data.firmware} · protocolo ${data.protocol}`);
+      }
       const currentLights = object(data?.lights);
       if (currentLights) setLights(currentLights);
     }
@@ -353,6 +391,15 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
         ...previous.filter((point) => point.time >= time - 120000).slice(-499),
         sample,
       ]);
+    }
+  }
+
+  function startTelemetry(session: Session, supported?: unknown[]) {
+    if (sessionRef.current !== session || session.closing) return;
+    window.clearTimeout(session.helpTimeout);
+    session.helpRequest = undefined;
+    for (const request of [{ cmd: "sensors.stream", enabled: true }, { cmd: "cards.list" }, { cmd: "access.log" }]) {
+      if (!supported || supported.includes(request.cmd)) void send(request, false, "optional");
     }
   }
 
@@ -397,10 +444,10 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       setOledMessage("");
       setLines([]);
       setWifiSetupMessage("");
+      setFirmwareInfo("");
       setPhase("open");
       setAssemblyReadings(undefined);
       if (assembly) {
-        void send({ cmd: "assembly.start" }, false);
         assemblyPoll = window.setInterval(() => {
           if (session.assemblyReady) void send({ cmd: "assembly.get" }, false);
         }, 500);
@@ -413,9 +460,8 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
           void session.writeWifiSetup(new TextEncoder().encode("wifi.status\n")).catch(() => {});
         }
         void send({ cmd: "status.get" });
-        void send({ cmd: "sensors.stream", enabled: true });
-        void send({ cmd: "cards.list" });
-        void send({ cmd: "access.log" });
+        void send({ cmd: "serial.help" }, false, "help");
+        session.helpTimeout = window.setTimeout(() => startTelemetry(session), 2500);
         if (session.wireless) {
           uartRetry = window.setTimeout(() => {
             if (sessionRef.current === session && !session.closing && !session.replyReceived) {
@@ -465,6 +511,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     } finally {
       window.clearTimeout(replyTimeout);
       window.clearTimeout(uartRetry);
+      window.clearTimeout(session.helpTimeout);
       window.clearInterval(assemblyPoll);
       window.clearTimeout(session.fanRequest?.timeout);
       window.clearTimeout(session.wifiSetupTimeout);
@@ -487,6 +534,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
         setShowWifiPassword(false);
         setAssemblyReadings(undefined);
         setPhase("idle");
+        if (session.openFullDemo) window.location.hash = "serial";
       }
     }
   }
@@ -530,7 +578,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     }
   }
 
-  async function send(payload: Record<string, unknown>, clearNotice = true) {
+  async function send(payload: Record<string, unknown>, clearNotice = true, startup?: "help" | "optional") {
     const session = sessionRef.current;
     if (!session?.writer || session.closing) return;
     const request = { id: nextId.current++, ...payload };
@@ -541,6 +589,16 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       return;
     }
     if (clearNotice) setNotice("");
+    if (!assembly) {
+      const pending = session.pendingCommands ??= new Set();
+      pending.add(request.id);
+      if (pending.size > 64) {
+        const oldest = pending.values().next().value;
+        if (oldest !== undefined) pending.delete(oldest);
+      }
+    }
+    if (startup === "help") session.helpRequest = request.id;
+    if (startup) (session.quietUnsupported ??= new Set()).add(request.id);
     if (payload.cmd === "fan.set") {
       window.clearTimeout(session.fanRequest?.timeout);
       session.fanRequest = {
@@ -580,6 +638,17 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     setPhase("closing");
   }
 
+  const assemblyFinish = assembly?.available === false ? undefined : assembly?.finish;
+  useEffect(() => {
+    const session = sessionRef.current;
+    if (!connected || !session || session.closing) return;
+    session.assemblyReady = false;
+    if (assemblyFinish === undefined) return;
+    session.assemblyModeCheck = assemblyFinish;
+    setAssemblyMode(undefined);
+    void send({ cmd: assemblyFinish ? "assembly.mode" : "assembly.start" }, false);
+  }, [connected, assemblyFinish]);
+
   function applyColor(value: number) {
     setDrafts((previous) => ({ ...previous, [target]: value }));
     void send({ cmd: "lights.rgb", target, r: value >> 16, g: (value >> 8) & 255, b: value & 255 });
@@ -590,20 +659,27 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       <div className={s.controls}>
         <div className={s.toolbar}>
           <span className={s.status} data-phase={phase} role="status">{connected ? "RP2040 · Web Serial" : phase === "idle" ? "Desconectado" : "Cambiando conexión…"}</span>
-          {connected
-            ? <button type="button" onClick={disconnect}>Desconectar</button>
+          {assembly.connectionTarget && createPortal(connected
+            ? <button type="button" onClick={disconnect}>Desconectar USB</button>
             : <button type="button" className={s.primary} disabled={!serial || phase !== "idle"} onClick={() => {
                 if (serial) void connect("Web Serial", () => serial.requestPort());
-              }}>Conectar RP2040 por Web Serial</button>}
+              }}>Conectar RP2040 por USB</button>, assembly.connectionTarget)}
         </div>
         <p><strong>Antes de cambiar cables, desconecta el USB, el eliminador y cualquier fuente externa.</strong> Para probar, vuelve a conectar el USB de datos del RP2040. Deja el motor DC y su puente H desconectados.</p>
         {assembly.finish && <div className={s.actions}>
-          <button type="button" disabled={!connected || !assemblyReadings} onClick={() => void send({ cmd: "assembly.finish" })}>Terminar pruebas y volver al modo normal</button>
-          <a href="#serial">Abrir Control de la casa</a>
+          {connected && assemblyMode !== undefined && <span role="status">{assemblyMode ? "Modo de armado activo" : "Demo completa lista"}</span>}
+          <button type="button" className={s.primary} disabled={!connected || assemblyMode === undefined} onClick={() => {
+            if (assemblyMode) {
+              void send({ cmd: "assembly.finish" });
+            } else if (sessionRef.current) {
+              sessionRef.current.openFullDemo = true;
+              disconnect();
+            }
+          }}>{assemblyMode === false ? "Abrir Control de la casa" : "Terminar pruebas y abrir Control de la casa"}</button>
         </div>}
         {(notice || !serial) && <p className={s.feedback} role="status">{notice || "Abre la página en Chrome o Edge por HTTPS o localhost para usar Web Serial."}</p>}
       </div>
-      <div className={s.viewport}><AssemblyTests modules={assembly.modules} data={connected ? assemblyReadings : undefined} send={(command) => void send(command)} /></div>
+      {!assembly.finish && connected && <div className={s.viewport}><AssemblyTests modules={assembly.modules} data={assemblyReadings} send={(command) => void send(command)} /></div>}
     </div>
   );
 
@@ -898,6 +974,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
           <section className={s.card}>
             <div className={s.actions}>
               <h2>Monitor serie</h2>
+              {connected && firmwareInfo && <span>{firmwareInfo}</span>}
               <button type="button" onClick={() => setLines([])} disabled={!lines.length}>Limpiar monitor</button>
             </div>
             <pre className={s.log} ref={logRef} tabIndex={0} aria-label="Registro serie">{lines.join("\n") || "Sin datos serie."}</pre>

@@ -119,7 +119,7 @@ export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
           <p className={s.note}>{SERVO_POWER_NOTE}</p>
           <ol className={s.numbered}>
             <li>{SERVO_CENTERING[0]}</li>
-            <li>Abre <a href="#paso/armado-8/usb">Probar PCA9685 y servo por USB</a> y pulsa <strong>Centrar servo</strong> con el brazo desmontado.</li>
+            <li>Abre <a href="#paso/armado-8/usb">Probar PCA9685 y servo por USB</a>. Con el brazo desmontado, prueba <strong>Abrir puerta</strong> y termina con <strong>Cerrar y centrar servo</strong>.</li>
             <li>Desconecta el USB, el eliminador y cualquier fuente del servo. Conserva la posición del eje para montar el brazo con la puerta cerrada.</li>
           </ol>
           <p className={s.warn}>{SERVO.fail}</p>
@@ -149,7 +149,7 @@ export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
         <>
           <p className={s.lead}>Con las conexiones revisadas y la casa cerrada, realiza la primera prueba.</p>
           <h3 className={s.h}>Primera prueba</h3>
-          <p className={s.note}>Si usaste las pruebas de armado, abre <a href="#paso/enciende/usb">Terminar pruebas</a>, conecta el RP2040 y pulsa <strong>Terminar pruebas y volver al modo normal</strong>. Después, desconecta el USB y prepara la alimentación del kit antes de conectar o probar el motor DC.</p>
+          <p className={s.note}>Abre <a href="#paso/enciende/usb">Activar la demo completa</a> y conecta el RP2040. Si sigue en modo de armado, pulsa <strong>Terminar pruebas y abrir Control de la casa</strong>. Si ya está en modo normal, pulsa <strong>Abrir Control de la casa</strong>. Desconecta el USB y prepara la alimentación del kit antes de conectar o probar el motor DC.</p>
           <ol className={s.numbered}>{FIRST_TEST.map((item) => <li key={item}>{item}</li>)}</ol>
           <p className={s.note}>¿Algo no responde? Revisa el <a href="#diagnostico">diagnóstico</a>.</p>
           <h3 className={s.h}>Futuras ampliaciones</h3>
@@ -190,7 +190,6 @@ export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
             </button>
           ))}
           {a.wiring === "control" && <Chips ids={["dualmcu", "hub", "shield"]} onPart={onPart} />}
-          {!!a.modules?.length && <p><a href={`#paso/${step.id}/usb`}>Probar los componentes de este paso por USB</a></p>}
         </section>
       )}
       {a.hardware && <div className={s.hardware}><span className={s.tag}>Tornillería</span><p>{a.hardware}</p></div>}

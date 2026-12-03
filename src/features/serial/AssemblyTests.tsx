@@ -6,8 +6,15 @@ type Reading = [label: string, key: string, unit?: string];
 type Test = { text: string; readings?: Reading[]; actions?: { label: string; command: Record<string, unknown> }[] };
 
 const tests: Record<ModuleId, Test> = {
-  pca: { text: "Comprueba que el PCA9685 responde por I²C. Verifica VCC y V+ con un multímetro.", readings: [["PCA9685 responde", "pca"]] },
-  servo: { text: "Deja el brazo desmontado y el eje libre antes de centrar el servo en CH0.", actions: [{ label: "Centrar servo", command: { cmd: "assembly.servo" } }] },
+  pca: { text: "Verifica VCC y V+ con un multímetro.", readings: [["Dirección I²C", "pca_address"], ["Respuesta del bus", "pca"]] },
+  servo: {
+    text: "Prueba el recorrido en CH0 con el brazo desmontado y el eje libre. Deja el servo en la posición de cierre antes de montar el brazo.",
+    readings: [["Último ángulo enviado", "servo_angle", "°"]],
+    actions: [
+      { label: "Abrir puerta", command: { cmd: "assembly.servo", position: "open" } },
+      { label: "Cerrar y centrar servo", command: { cmd: "assembly.servo", position: "closed" } },
+    ],
+  },
   neo: {
     text: "Comprueba que cada LED cambia entre rojo, verde y azul. Empieza por el primero de la cadena.",
     actions: [
@@ -34,6 +41,12 @@ function displayReading(value: unknown, unit = "") {
   return typeof value === "string" && value ? value : "—";
 }
 
+function assemblyReading(key: string, value: unknown, unit?: string) {
+  if (key === "pca" && typeof value === "boolean") return value ? "Responde" : "Sin respuesta";
+  if (key === "pca_address") return <code>{displayReading(value)}</code>;
+  return displayReading(value, unit);
+}
+
 export function AssemblyTests({ modules, data, send }: {
   modules: readonly ModuleId[];
   data?: Record<string, unknown>;
@@ -52,10 +65,10 @@ export function AssemblyTests({ modules, data, send }: {
             <h2>{MODULES.find((module) => module.id === id)?.name}</h2>
             <p>{test.text}</p>
             {test.readings && <dl className={s.sensors}>{test.readings.map(([label, key, unit]) => (
-              <div key={key}><dt>{label}</dt><dd>{displayReading(data?.[key], unit)}</dd></div>
+              <div key={key}><dt>{label}</dt><dd>{assemblyReading(key, data?.[key], unit)}</dd></div>
             ))}</dl>}
             {test.actions && <div className={s.actions}>{test.actions.map(({ label, command }) => (
-              <button type="button" key={label} disabled={!data} onClick={() => send(command)}>{label}</button>
+              <button type="button" key={label} disabled={!data || (id === "servo" && data.pca === false)} onClick={() => send(command)}>{label}</button>
             ))}</div>}
             {id === "oled" && <form className={s.actions} onSubmit={(event) => {
               event.preventDefault();
@@ -66,11 +79,13 @@ export function AssemblyTests({ modules, data, send }: {
               </label>
               <button type="submit" disabled={data?.oled !== true || !/^[ -~]{1,60}$/.test(oledText)}>Enviar mensaje</button>
             </form>}
-            {id !== "motor" && <div className={`${s.actions} ${s.assemblyResult}`} role="group" aria-label="Resultado de la prueba">
-              {test.readings && !test.actions && <button type="button" disabled={!data} onClick={() => send({ cmd: "assembly.get" })}>Probar lectura</button>}
+            {test.readings && !test.actions && <div className={s.actions}>
+              <button type="button" disabled={!data} onClick={() => send({ cmd: "assembly.get" })}>Probar lectura</button>
+            </div>}
+            {id !== "motor" && <div className={`${s.actions} ${s.assemblyResult}`} role="group" aria-label="Verificación manual">
+              <span>Verificación manual</span>
               <button type="button" disabled={!data} aria-pressed={results[id] === true} onClick={() => setResults({ ...results, [id]: true })}>Funciona</button>
               <button type="button" disabled={!data} aria-pressed={results[id] === false} onClick={() => setResults({ ...results, [id]: false })}>No funciona</button>
-              <span role="status">{results[id] === undefined ? "Sin verificar" : results[id] ? "Funciona" : "No funciona"}</span>
             </div>}
           </section>
         );

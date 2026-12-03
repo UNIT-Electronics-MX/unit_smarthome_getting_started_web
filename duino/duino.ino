@@ -3908,7 +3908,7 @@ inline void reportSerialSensors() {
 
 inline void printSerialStatus() {
     const char* const securityStates[] = { "off", "arming", "armed", "entry", "alarm" };
-    usbSession->out.print(",\"data\":{\"uptime_ms\":");
+    usbSession->out.print(",\"data\":{\"firmware\":\"duino\",\"protocol\":2,\"uptime_ms\":");
     usbSession->out.print(millis());
     usbSession->out.print(",\"door_open\":");
     usbSession->out.print(doorOpen ? "true" : "false");
@@ -4287,6 +4287,8 @@ inline const char* startSerialDiagnostic(const SerialJsonRequest& request, bool 
     return nullptr;
 }
 
+int assemblyServoAngle = -1;
+
 void printAssemblyReadings() {
     static char lastUid[21]{};
     if (rfidBootVersion != 0 && rfidBootVersion != 0xFF &&
@@ -4300,16 +4302,21 @@ void printAssemblyReadings() {
     const int32_t turns = encoderDelta;
     interrupts();
     usbSession->out.print(",\"data\":");
+    Wire.beginTransmission(PCA_ADDR);
+    const bool pcaResponded = Wire.endTransmission() == 0;
     char readings[300];
     snprintf(readings, sizeof(readings),
-        "{\"pca\":%s,\"oled\":%s,\"rfid\":%s,\"uid\":\"%s\",\"encoder\":%ld,"
+        "{\"pca\":%s,\"pca_address\":\"0x%02X\",\"oled\":%s,\"rfid\":%s,\"uid\":\"%s\",\"encoder\":%ld,"
         "\"pressed\":%s,\"touch\":%s,\"rain\":%s,\"flame\":%s,\"ldr\":%u",
-        pcaBootOk ? "true" : "false", oledBootOk ? "true" : "false",
+        pcaResponded ? "true" : "false", unsigned(PCA_ADDR), oledBootOk ? "true" : "false",
         rfidBootVersion != 0 && rfidBootVersion != 0xFF ? "true" : "false",
         lastUid, static_cast<long>(turns), digitalRead(ENC_SW) == LOW ? "true" : "false",
         digitalRead(TOUCH_PIN) == TOUCH_ACTIVE ? "true" : "false",
         readRain() ? "true" : "false", readFlame() ? "true" : "false", unsigned(analogRead(LDR_PIN)));
     usbSession->out.print(readings);
+    usbSession->out.print(",\"servo_angle\":");
+    if (assemblyServoAngle >= 0) usbSession->out.print(assemblyServoAngle);
+    else usbSession->out.print("null");
     usbSession->out.print(",\"temperature_c\":");
     if (aht10Valid) usbSession->out.print(aht10Temperature, 1);
     else usbSession->out.print("null");
@@ -4324,7 +4331,17 @@ void runAssemblyCommand(const SerialJsonRequest& request, const char* command) {
         beginSerialResponse(request);
         printAssemblyReadings();
     } else if (strcmp(command, "assembly.servo") == 0) {
-        beginSerialResponse(request, pcaBootOk && setServo(SERVO_CH, DOOR_CLOSED) ? nullptr : "pca9685_no_response");
+        const char* position = request.string("position");
+        const bool open = position && strcmp(position, "open") == 0;
+        const int angle = open ? DOOR_OPEN : DOOR_CLOSED;
+        if (request.find("position") && !open && (!position || strcmp(position, "closed") != 0)) {
+            beginSerialResponse(request, "invalid_servo_position");
+        } else if (!pcaBootOk || !setServo(SERVO_CH, angle)) {
+            beginSerialResponse(request, "pca9685_no_response");
+        } else {
+            assemblyServoAngle = angle;
+            beginSerialResponse(request);
+        }
     } else if (strcmp(command, "oled.test") == 0 || strcmp(command, "oled.message") == 0) {
         beginSerialResponse(request, oledBootOk
             ? startSerialDiagnostic(request, true, strcmp(command, "oled.message") == 0)
@@ -4334,7 +4351,7 @@ void runAssemblyCommand(const SerialJsonRequest& request, const char* command) {
     } else if (strcmp(command, "sound.play") == 0) {
         beginSerialResponse(request, playSerialTone(request));
     } else {
-        beginSerialResponse(request, "unknown_cmd");
+        beginSerialResponse(request, "assembly_mode");
     }
     usbSession->out.println('}');
 }
@@ -4370,8 +4387,14 @@ inline void runSerialCommand(char* line, bool bootComplete) {
         usbSession->out.println('}');
         return;
     }
-    if (assemblyTest && command && usbSession == &serialSession) {
-        if (strcmp(command, "assembly.finish") == 0) {
+    if (command && usbSession == &serialSession && strcmp(command, "assembly.mode") == 0) {
+        beginSerialResponse(request);
+        usbSession->out.println(assemblyTest ? ",\"data\":{\"active\":true}}" : ",\"data\":{\"active\":false}}");
+        return;
+    }
+    if (command && usbSession == &serialSession && strcmp(command, "assembly.finish") == 0) {
+        const bool reboot = assemblyTest;
+        if (reboot) {
             EEPROM.write(ASSEMBLY_MODE_ADDRESS, 0);
             if (!EEPROM.commit()) {
                 EEPROM.write(ASSEMBLY_MODE_ADDRESS, ASSEMBLY_MODE_ENABLED);
@@ -4379,11 +4402,13 @@ inline void runSerialCommand(char* line, bool bootComplete) {
                 usbSession->out.println('}');
                 return;
             }
-            beginSerialResponse(request);
-            usbSession->out.println('}');
-            watchdog_reboot(0, 0, 500);
-            return;
         }
+        beginSerialResponse(request);
+        usbSession->out.println(reboot ? ",\"data\":{\"rebooting\":true}}" : ",\"data\":{\"rebooting\":false}}");
+        if (reboot) watchdog_reboot(0, 0, 500);
+        return;
+    }
+    if (assemblyTest && command && usbSession == &serialSession) {
         runAssemblyCommand(request, command);
         return;
     }

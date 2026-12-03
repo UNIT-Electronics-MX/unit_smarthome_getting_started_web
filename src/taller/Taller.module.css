@@ -49,6 +49,18 @@
 .badgeIcon svg { inline-size: 22px; fill: none; stroke: var(--yellow); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .cardTitle { margin: 0; font: 700 1.05rem/1 var(--font-head); letter-spacing: .12em; color: var(--navy); }
 .benchSub { font-size: .85rem; color: var(--muted); }
+.benchConnect { margin-inline-start: auto; }
+.benchConnect button {
+  padding: 8px 12px;
+  border: 1px solid var(--navy);
+  border-radius: 9px;
+  background: var(--navy);
+  color: #fff;
+  font: 600 .875rem/1.2 var(--font-body);
+  cursor: pointer;
+}
+.benchConnect button:hover:enabled { background: var(--navy-hi); }
+.benchConnect button:disabled { opacity: .55; cursor: default; }
 .tool { padding: 7px 8px; border-radius: 8px; border: 1px solid var(--tile-border); background: var(--tile); color: var(--ink-soft); font: 600 .875rem/1 var(--font-body); cursor: pointer; }
 .tool:hover { background: #fff; }
 .tool[aria-pressed="true"] { background: var(--yellow); border-color: var(--yellow-lo); color: var(--yellow-ink); }
@@ -107,6 +119,14 @@
 .kicker { display: block; font: 600 .72rem/1.3 var(--font-body); letter-spacing: .14em; color: var(--green); }
 .lessonTitle { margin: 2px 0 0; font: 600 1.55rem/1.1 var(--font-head); color: var(--ink); }
 .lessonBody { overflow-y: auto; padding: 14px 18px 18px; min-block-size: 0; overscroll-behavior: contain; }
+.lessonUsb {
+  margin-block-end: 14px;
+  padding: 12px;
+  border: 1px solid var(--card-border);
+  border-radius: 12px;
+  background: var(--surface);
+}
+.lessonUsb h2 { margin-block-end: 8px; }
 .lessonFoot { display: flex; align-items: center; gap: 8px; padding: 12px 14px; border-block-start: 1px solid var(--line); }
 .keys { margin-inline: auto; font-size: .75rem; color: var(--faint); display: flex; gap: 4px; align-items: center; }
 .keys kbd, .back kbd { font: 600 .7rem/1 var(--font-body); padding: 3px 6px; border: 1px solid var(--warm-line); border-block-end-width: 2px; border-radius: 5px; background: #fff; }
@@ -140,23 +160,8 @@
 .stepTile[aria-current="step"] .stepNum { color: var(--yellow-ink); }
 .stepName { font: 500 .78rem/1.2 var(--font-body); }
 
-/* ---------- Prueba por USB: los pasos pasan a un menú lateral ---------- */
-.app[data-usb] { grid-template-rows: auto minmax(0, 1fr); }
 .lessonHead { flex-wrap: wrap; }
 .lessonHead > div { flex: 1 1 0; min-inline-size: 0; }
-.lessonTabs { flex: 1 0 100%; display: flex; gap: 4px; padding: 4px; border-radius: 12px; background: var(--track); }
-.lessonTabs a { flex: 1; padding: 8px 10px; border-radius: 9px; color: var(--muted); text-align: center; text-decoration: none; font: 600 .9rem/1.2 var(--font-body); }
-.lessonTabs a:hover { color: var(--ink); }
-.lessonTabs a[aria-current] { background: var(--surface); color: var(--ink); }
-.menuButton { flex: none; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border: 1px solid var(--warm-line); border-radius: 12px; background: var(--surface); color: var(--navy); cursor: pointer; }
-.menuButton:hover { background: var(--tile); }
-.menuButton svg { inline-size: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
-.timeline[popover] { position: fixed; inset: 12px 12px 12px auto; inline-size: min(340px, calc(100vw - 24px)); block-size: auto; max-block-size: none; margin: 0; overflow-y: auto; }
-.timeline[popover]::backdrop { background: rgb(17 24 39 / .35); }
-.timeline[popover] .strip { flex-direction: column; padding: 2px; overflow: visible; }
-.timeline[popover] .strip li { flex: none; flex-direction: column; }
-.timeline[popover] .phaseLabel { position: static; margin-block: 10px 6px; }
-.timeline[popover] .stepTile { grid-template-columns: 2em 1fr; align-items: center; border-block-start-width: 1px; border-inline-start: 3px solid var(--phase); }
 
 /* ---------- Páginas extra ---------- */
 .extra { padding: 20px clamp(16px, 3vw, 36px) 32px; overflow-y: auto; }

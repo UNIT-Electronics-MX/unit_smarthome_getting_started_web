@@ -22,7 +22,7 @@ const SKETCHES = [
   },
   {
     name: "duino.ino", label: "RP2040 · taller", url: workshopSketch,
-    about: "Versión para el RP2040 que se carga en la guía de armado.",
+    about: "Fuente del firmware del taller. Para cargar desde Arduino IDE siguiendo la guía, elige SmartHome_RP2040.ino.",
     setup: "Placa UNIT DualMCU RP2040, con el mismo USB Stack y las mismas bibliotecas que SmartHome_RP2040.ino.",
   },
 ] as const;

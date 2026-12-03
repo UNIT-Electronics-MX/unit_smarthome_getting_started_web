@@ -26,7 +26,7 @@ Si Arduino IDE muestra `Multiple libraries were found for "BLEDevice.h"` y selec
 
 ## Conexión desde el navegador
 
-Para armar por etapas, carga `SmartHome_RP2040.ino` una vez y abre la prueba USB del paso 3 de la guía antes de montar módulos. Cada paso ofrece su prueba por Web Serial. El modo de armado sigue activo al desconectar el USB. Al terminar, usa **Terminar pruebas y volver al modo normal** en **Enciende y prueba**. Desconecta USB y toda fuente antes de cambiar cables. Deja el motor DC y el puente H desconectados durante las pruebas por USB.
+Para armar por etapas, carga `SmartHome_RP2040.ino` una vez. Desde el paso 3, pulsa **Conectar RP2040 por USB** en **Taller**. Las pruebas y su estado aparecen junto a las instrucciones del paso. El modo de armado sigue activo al desconectar el USB. Al terminar, ve a **Enciende y prueba** y pulsa **Terminar pruebas y abrir Control de la casa** en el panel de instrucciones. Desconecta USB y toda fuente antes de cambiar cables. Deja el motor DC y el puente H desconectados durante las pruebas por USB.
 
 - **Web Serial**. Conecta el USB del RP2040, cierra el monitor serie de Arduino y elige el puerto del RP2040 en la web.
 - **Wi-Fi**. Configura el ESP32 por Bluetooth y conecta tu equipo a la misma red. En **Control de la casa**, selecciona **Wi-Fi** y usa la IP que muestra la OLED. También puedes definir una red inicial con `WIFI_SSID` y `WIFI_PASSWORD` en el sketch. En una página HTTPS, usa Chrome actualizado y concede el permiso de red local cuando lo solicite. Si tu navegador bloquea `ws://` desde HTTPS, abre la web en localhost. [Acceso a la red local en Chrome](https://developer.chrome.com/docs/modern-web-guidance/guides/security/local-network-access)

@@ -11,7 +11,7 @@ import { ConnectionStage } from "./ConnectionStage";
 import { Lesson } from "./Lesson";
 import { PartView, isPartId } from "./PartView";
 import { BoardStage, PartsStage, ReferenceStage } from "./Stages";
-import { PART_INFO, STEPS, stepIndex, type PartId, type Phase, type Step } from "./steps";
+import { PART_INFO, STEPS, stepIndex, type PartId, type Phase } from "./steps";
 import { StageTabs, Viewer3D } from "./Viewer3D";
 import s from "./Taller.module.css";
 
@@ -43,9 +43,6 @@ function readRoute(): Route {
 const go = (hash: string) => { window.location.hash = hash; };
 const stepHash = (id: string, part?: PartId) => `#paso/${id}${part ? `/${part}` : ""}`;
 
-/** Pasos con algo que comprobar por USB. */
-const hasUsbTest = ({ id, assembly }: Step) => Boolean(assembly?.modules?.length) || id === "shield-3v3" || id === "enciende";
-
 const PHASE_CLASS: Record<Phase, string> = { Prepara: s.phasePrep!, "Arma y conecta": s.phaseBuild!, Revisa: s.phaseWire! };
 
 export function TallerApp() {
@@ -54,6 +51,8 @@ export function TallerApp() {
   const [assemblySelection, setAssemblySelection] = useState<{ step: string; module: ModuleId }>();
   const [wiring, setWiring] = useState<ModuleId>("rfid");
   const lessonRef = useRef<HTMLDivElement>(null);
+  const lessonUsbRef = useRef<HTMLDivElement>(null);
+  const [usbButtonTarget, setUsbButtonTarget] = useState<HTMLDivElement | null>(null);
   const stripRef = useRef<HTMLOListElement>(null);
 
   useEffect(() => { void loadManifest().then(setManifest); }, []);
@@ -67,16 +66,20 @@ export function TallerApp() {
   const index = stepIndex(stepId);
   const step = STEPS[index]!;
   const part = route.kind === "step" ? route.part : undefined;
-  const testable = hasUsbTest(step);
+  const testable = index >= stepIndex("shield-3v3");
   const usb = route.kind === "step" && route.usb === true && testable;
-  // Al abrirse por primera vez, el panel USB queda montado para conservar la conexión entre pestañas y pasos.
+  // Conserva la conexión USB al avanzar o retroceder en la guía.
   const [usbOpened, setUsbOpened] = useState(false);
-  if (usb && !usbOpened) setUsbOpened(true);
+  if (testable && !usbOpened) setUsbOpened(true);
 
   useEffect(() => {
     lessonRef.current?.scrollTo({ top: 0 });
+    if (usb) {
+      lessonUsbRef.current?.scrollIntoView({ block: "nearest" });
+      return;
+    }
     if (!window.matchMedia("(max-width: 979px)").matches) return;
-    if (part || usb) lessonRef.current?.closest("section")?.scrollIntoView({ block: "start" });
+    if (part) lessonRef.current?.closest("section")?.scrollIntoView({ block: "start" });
     else window.scrollTo({ top: 0 });
   }, [stepId, part, usb]);
   useEffect(() => {
@@ -142,7 +145,7 @@ export function TallerApp() {
   }
 
   return (
-    <div className={s.app} data-usb={usb || undefined} data-monitor={route.kind === "extra" && route.page === "serial" ? true : undefined}>
+    <div className={s.app} data-monitor={route.kind === "extra" && route.page === "serial" ? true : undefined}>
       <header className={s.topbar}>
         <a className={s.brand} href={stepHash("piezas")} aria-label="UNIT Smart Home, inicio de la guía">
           <img src={img("unit-logo.png")} alt="" width="36" height="36" />
@@ -173,6 +176,7 @@ export function TallerApp() {
                   <h2 className={s.cardTitle}>TALLER</h2>
                   <span className={s.benchSub}>Paso {index + 1} · {step.title}</span>
                 </div>
+                {testable && <div className={s.benchConnect} ref={setUsbButtonTarget} />}
               </header>
               <div className={`${s.stage} ${stage.kind === "parts" ? s.stageScroll : ""}`}>{stageView}</div>
             </section>
@@ -185,29 +189,22 @@ export function TallerApp() {
                     <span className={s.kicker}>{step.phase.toUpperCase()} · PASO {index + 1} DE {STEPS.length}</span>
                     <h1 className={s.lessonTitle} id="lesson-title">{step.title}</h1>
                   </div>
-                  {usb && (
-                    <button type="button" className={s.menuButton} popoverTarget="pasos" aria-label="Pasos de la guía">
-                      <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16" /></svg>
-                    </button>
-                  )}
-                  {testable && (
-                    <nav className={s.lessonTabs} aria-label="Contenido del paso">
-                      <a href={stepHash(stepId)} aria-current={usb ? undefined : "true"}>Instrucciones</a>
-                      <a href={`${stepHash(stepId)}/usb`} aria-current={usb ? "true" : undefined}>Probar por USB</a>
-                    </nav>
-                  )}
                 </header>
               )}
-              <div className={s.lessonBody} ref={lessonRef} aria-live="polite" hidden={usb}>
+              <div className={s.lessonBody} ref={lessonRef} aria-live="polite">
+                {(testable || usbOpened) && (
+                  <div className={s.lessonUsb} ref={lessonUsbRef} hidden={!testable}>
+                    <h2 className={s.cardTitle}>{stepId === "enciende" ? "Demo completa" : "Pruebas USB del RP2040"}</h2>
+                    <SerialPanel assembly={{
+                      modules: step.assembly?.modules ?? [], finish: stepId === "enciende",
+                      available: testable, connectionTarget: usbButtonTarget,
+                    }} />
+                  </div>
+                )}
                 {part
                   ? <PartView id={part} currentStep={stepId} onBack={() => go(stepHash(stepId))} onGo={(id) => go(stepHash(id))} />
                   : <Lesson step={step} manifest={manifest} onPart={openPart} onSelectModule={selectAssemblyModule} />}
               </div>
-              {(usb || usbOpened) && (
-                <div className={s.lessonBody} hidden={!usb}>
-                  <SerialPanel assembly={{ modules: step.assembly?.modules ?? [], finish: stepId === "enciende" }} />
-                </div>
-              )}
               <footer className={s.lessonFoot}>
                 <button type="button" className={s.btnGhost} onClick={() => move(-1)} disabled={index === 0}>← Atrás</button>
                 <span className={s.keys}><kbd>←</kbd><kbd>→</kbd> pasos</span>
@@ -216,7 +213,7 @@ export function TallerApp() {
             </section>
           </main>
 
-          <nav id="pasos" popover={usb ? "auto" : undefined} className={`${s.card} ${s.timeline}`} aria-label="Pasos de la guía">
+          <nav className={`${s.card} ${s.timeline}`} aria-label="Pasos de la guía">
             <ol ref={stripRef} className={s.strip}>
               {STEPS.map((item, i) => (
                 <li key={item.id} className={PHASE_CLASS[item.phase]}>
