@@ -11,8 +11,8 @@
 .meta { margin: 0; color: var(--muted); font-size: 13px; }
 .hint { margin: 0; color: var(--muted); font-size: 14px; }
 .warn { margin: 0; padding: 12px 14px; border-radius: var(--radius-m); background: var(--copper-soft); }
-.bar { block-size: 8px; background: var(--line); border-radius: 99px; overflow: hidden; }
-.bar span { display: block; block-size: 100%; background: var(--ok); transition: inline-size 0.2s; }
+.progress { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 8px; color: var(--ink); font: 600 .8rem var(--font-mono); }
+.bar { inline-size: 100%; block-size: 10px; accent-color: var(--ok); }
 .log {
   margin: 0; max-block-size: 180px; overflow: auto; padding: 10px 12px; border-radius: var(--radius-m);
   background: var(--term-bg); color: var(--term-ink); font-size: 12px; white-space: pre-wrap;

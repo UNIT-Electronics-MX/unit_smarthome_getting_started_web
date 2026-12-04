@@ -1,6 +1,6 @@
 .stage {
   display: grid;
-  grid-template-rows: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
   gap: 10px;
   min-block-size: 0;
   min-inline-size: 0;
@@ -21,6 +21,7 @@
 .panes {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
   gap: 12px;
   min-block-size: 0;
 }
@@ -49,8 +50,15 @@
 }
 
 .module[data-picker] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.assemblyPicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px; font-weight: 700; }
-.assemblyPicker select { min-inline-size: 0; max-inline-size: 100%; padding: 6px; border: 1px solid var(--warm-line); border-radius: 7px; background: var(--surface); }
+.assemblyPicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; }
+.assemblyMapWithPreview { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-block-size: 0; }
+.assemblyThumbnail {
+  display: flex; align-items: center; gap: 10px; justify-self: end;
+  min-inline-size: 0; max-inline-size: calc(100% - 16px); margin: 0 8px 8px;
+  text-align: start; line-height: 1.25;
+}
+.assemblyThumbnailImage { flex: none; inline-size: 66px; block-size: 48px; }
+.assemblyThumbnail small { display: block; margin-block-start: 3px; color: var(--muted); }
 .assemblyMap { display: grid; min-block-size: 0; padding: 8px; }
 .physicalPinout { display: grid; gap: 8px; margin: 0; }
 .physicalPinout > svg { inline-size: 100%; block-size: auto; }
@@ -67,3 +75,28 @@
 .pcaLabel { fill: var(--ink); font-size: 15px; font-weight: 650; }
 
 .servoConnection { --servo-gnd: light-dark(#80512e, #d5a57e); }
+
+.stageTools, .quickPick, .diagramHead {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
+}
+.stageTools, .diagramHead { justify-content: space-between; }
+.stageTools .picker select { inline-size: min(100%, 240px); }
+.quickPick [aria-pressed="true"] { border-color: var(--navy); font-weight: 700; }
+.diagramPane {
+  display: grid; align-content: start; min-inline-size: 0;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
+}
+.diagramHead { padding: 8px 10px; border-block-end: 1px solid var(--line); }
+.diagramHead h3 { margin: 0; font: 700 1rem/1.2 var(--font-head); }
+.diagramPane .map { min-block-size: 340px; }
+.diagramPane > .module { border: 0; }
+
+
+@media (min-width: 641px) {
+  .diagramPane { position: sticky; inset-block-start: 0; }
+}
+@media (max-width: 640px) {
+  .diagramPane { grid-row: 1; }
+}
+
+.pins[hidden], .actions[hidden] { display: none; }

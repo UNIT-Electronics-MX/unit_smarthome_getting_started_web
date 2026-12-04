@@ -2,7 +2,7 @@ import { useLayoutEffect, useMemo, useState } from "react";
 import { MODULES, img, type Dest, type ModuleInfo } from "@/content/kit";
 import { CAD_MODELS, COMPONENT_CAD } from "@/content/cad";
 import { partImage } from "@/content/partImages";
-import { MODULE_CODE } from "@/content/firmwareSources";
+import { programForModule } from "@/features/micropython/programs";
 import { SourceCode } from "@/features/source/SourceCode";
 import { CadModelButton } from "@/features/cad/CadBrowser";
 import { PinoutDetail } from "@/features/pinmap/PinoutDetail";
@@ -52,29 +52,14 @@ function normalize(value: string) {
 }
 
 function ModuleSource({ module }: { module: ModuleInfo }) {
-  const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
-  const ranges = MODULE_CODE[module.id];
-  const range = ranges[active]!;
-
+  const program = programForModule(module.id);
   return (
-    <details className={buttons.disclosure} onToggle={(event) => setOpen(event.currentTarget.open)}>
-      <summary>Código del kit</summary>
-      {open && (
-        <div className={s.codePanel}>
-          {ranges.length > 1 && (
-            <div className={s.filters} role="group" aria-label="Fragmentos del firmware">
-              {ranges.map((snippet, index) => (
-                <button key={snippet.label} type="button" className={buttons.button} aria-pressed={active === index} onClick={() => setActive(index)}>
-                  {snippet.label}
-                </button>
-              ))}
-            </div>
-          )}
-          <SourceCode file={range.file} range={range} />
-          <a href="#codigo">Ver todos los archivos de Arduino</a>
-        </div>
-      )}
+    <details className={buttons.disclosure}>
+      <summary>Código MicroPython</summary>
+      <div className={s.codePanel}>
+        <SourceCode program={program} />
+        <a href="#codigo">Ver todos los programas</a>
+      </div>
     </details>
   );
 }
@@ -195,11 +180,6 @@ export function ComponentGuide({ moduleId }: { moduleId?: string }) {
           <ComponentPinout key={`pinout-${selected.id}`} module={selected} />
           <ModuleSource key={`code-${selected.id}`} module={selected} />
 
-          <div className={s.test}>
-            <span>Prueba rápida</span>
-            <p>{selected.test}</p>
-          </div>
-
           <footer className={s.actions}>
             <button type="button" className={`${buttons.button} ${isReviewed ? buttons.success : buttons.primary}`} onClick={toggleReviewed}>
               {isReviewed ? "Marcar como pendiente" : "Marcar como revisado"}
@@ -234,6 +214,10 @@ function ComponentPinout({ module }: { module: ModuleInfo }) {
         </div>
       </header>
 
+      <section className={s.test} aria-labelledby="module-test">
+        <h3 id="module-test">Prueba de {module.name}</h3>
+        <p>{module.test}</p>
+      </section>
       <PinoutDetail module={module} showDestination={false} />
       <p className={s.summary}>{module.summary}</p>
       {illustrations.length > 0 && (

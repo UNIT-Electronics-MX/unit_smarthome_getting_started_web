@@ -20,17 +20,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      # Compilación de firmware desactivada por ahora.
-      # Para reactivarla, descomenta estos pasos:
-      # - name: Código del kit
-      #   uses: actions/checkout@v4
-      #   with:
-      #     repository: UNIT-Electronics-MX/unit_kit_smarthome
-      #     path: fw-src
-      # - uses: arduino/setup-arduino-cli@v2
-      # - name: Compilar firmware (ESP32 + RP2040)
-      #   run: bash tools/build-firmware.sh fw-src public/firmware
-
       - uses: actions/setup-node@v4
         with:
           node-version: 22

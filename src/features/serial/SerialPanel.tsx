@@ -6,11 +6,11 @@ import { DeviceIcon } from "./DeviceIcon";
 import { EnvironmentCharts, type EnvironmentSample } from "./EnvironmentCharts";
 import { HouseView, type LampColors } from "./HouseView";
 import type { SerialNavigator, UsbPort } from "./usbPort";
-import { requestBluetoothPort, wifiPort, type BluetoothNavigator, type WirelessPort } from "./wirelessPort";
+import { wifiPort } from "./wirelessPort";
 import { AssemblyTests } from "./AssemblyTests";
 import type { ModuleId } from "@/content/kit";
 
-type Transport = "Web Serial" | "Wi-Fi" | "Bluetooth LE";
+type Transport = "Web Serial" | "Wi-Fi";
 const UART_WAIT_NOTICE = "El ESP32 está conectado, pero el RP2040 aún no responde por UART. Comprueba que tenga SmartHome_RP2040 cargado.";
 type Session = {
   closing: boolean;
@@ -25,8 +25,6 @@ type Session = {
   quietUnsupported?: Set<number>;
   pendingCommands?: Set<number>;
   fanRequest?: { id: number; timeout: number };
-  wifiSetupTimeout?: number;
-  writeWifiSetup?: WirelessPort["writeWifiSetup"];
   reader?: ReadableStreamDefaultReader<Uint8Array>;
   writer?: WritableStreamDefaultWriter<Uint8Array>;
 };
@@ -106,7 +104,7 @@ function stop(session: Session) {
 }
 
 export function SerialPanel({ assembly }: { assembly?: { modules: readonly ModuleId[]; finish: boolean; available?: boolean; connectionTarget: HTMLElement | null } } = {}) {
-  const { serial, bluetooth } = navigator as SerialNavigator & BluetoothNavigator;
+  const { serial } = navigator as SerialNavigator;
   const sessionRef = useRef<Session | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
   const viewportRef = useRef<HTMLDivElement>(null);
@@ -114,14 +112,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
   const previousTouch = useRef<boolean | undefined>(undefined);
   const [phase, setPhase] = useState<"idle" | "opening" | "open" | "closing">("idle");
   const [transport, setTransport] = useState<Transport>();
-  const [wireless, setWireless] = useState<"Wi-Fi" | "Bluetooth LE">("Wi-Fi");
   const [address, setAddress] = useState("");
-  const [wifiSsid, setWifiSsid] = useState("");
-  const [wifiPassword, setWifiPassword] = useState("");
-  const [showWifiPassword, setShowWifiPassword] = useState(false);
-  const [wifiSetupPending, setWifiSetupPending] = useState(false);
-  const [wifiSetupMessage, setWifiSetupMessage] = useState("");
-  const [showWifiSetup, setShowWifiSetup] = useState(false);
   const [fanSpeed, setFanSpeed] = useState<number>();
   const [fan, setFan] = useState<{ pwm?: number; target?: number; configured?: number }>({});
   const [notice, setNotice] = useState("");
@@ -148,7 +139,6 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
   const duration = Number(seconds);
   const durationValid = Number.isInteger(duration) && duration >= 1 && duration <= 30;
   const connected = phase === "open";
-  const bluetoothConnected = connected && transport === "Bluetooth LE";
   const oledText = oledMessage.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const speed = fanSpeed ?? fan.configured ?? 60;
   const currentLightMode = lights[target];
@@ -210,7 +200,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
         } else {
           setNotice(message.error === "assembly_storage_error"
             ? "El RP2040 no pudo guardar el modo de pruebas."
-            : "Carga SmartHome_RP2040.ino actualizado y vuelve a conectar el RP2040.");
+            : "Copia Casa completa desde MicroPython y vuelve a conectar el RP2040.");
         }
       } else if (message.cmd === "assembly.finish" && message.ok === true && activeSession) {
         activeSession.rebooting = object(message.data)?.rebooting !== false;
@@ -233,37 +223,6 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
         setNotice(message.ok === true ? "Prueba enviada al RP2040." : `El RP2040 no pudo iniciar la prueba (${String(message.error)}).`);
       }
       return;
-    }
-    if (message.event === "wifi.network" && activeSession?.writeWifiSetup &&
-        typeof message.ssid_hex === "string" && /^(?:[0-9a-f]{2}){0,32}$/.test(message.ssid_hex)) {
-      const name = new TextDecoder().decode(Uint8Array.from(message.ssid_hex.match(/../g) ?? [],
-        (byte) => Number.parseInt(byte, 16)));
-      setWifiSsid((draft) => draft || name);
-      if (activeSession.wifiSetupTimeout === undefined) {
-        if (typeof message.ip === "string" && message.ip !== "0.0.0.0" && /^\d+(\.\d+){3}$/.test(message.ip)) {
-          setAddress(message.ip);
-          setWireless("Wi-Fi");
-          setWifiSetupMessage("");
-        } else {
-          setWifiSetupMessage(name ? "La red guardada no tiene conexión. Corrige el nombre o ingresa de nuevo la contraseña." : "El ESP32 todavía no tiene una red guardada.");
-        }
-      }
-    }
-    if (message.event === "wifi.setup" && activeSession?.wifiSetupTimeout !== undefined) {
-      window.clearTimeout(activeSession.wifiSetupTimeout);
-      activeSession.wifiSetupTimeout = undefined;
-      setWifiSetupPending(false);
-      if (message.status === "connected" && typeof message.ip === "string" && /^\d+(\.\d+){3}$/.test(message.ip)) {
-        setAddress(message.ip);
-        setWireless("Wi-Fi");
-        setWifiSetupMessage("");
-      } else {
-        setWifiSetupMessage(message.status === "failed"
-          ? "El ESP32 no pudo conectarse. Revisa el nombre y la contraseña de la red de 2,4 GHz."
-          : message.status === "busy"
-            ? "El ESP32 ya está probando una red. Espera unos segundos y vuelve a intentarlo."
-            : "El ESP32 no pudo guardar esta configuración Wi-Fi.");
-      }
     }
     if (activeSession && (message.event === "response" || message.event === "startup")) {
       activeSession.replyReceived = true;
@@ -405,12 +364,12 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
 
   async function connect(method: Transport, requestPort: () => Promise<UsbPort>) {
     if (sessionRef.current) return;
-    const session: Session = { closing: false, wireless: method === "Wi-Fi" || method === "Bluetooth LE" };
+    const session: Session = { closing: false, wireless: method === "Wi-Fi" };
     sessionRef.current = session;
     setTransport(method);
     setPhase("opening");
     setNotice("");
-    let port: WirelessPort | undefined;
+    let port: UsbPort | undefined;
     let opened = false;
     let replyTimeout: number | undefined;
     let uartRetry: number | undefined;
@@ -419,7 +378,6 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       port = await requestPort();
       if (session.closing) return;
       await port.open({ baudRate: 115200 });
-      session.writeWifiSetup = port.writeWifiSetup;
       opened = true;
       if (session.closing) return;
       if (!port.readable || !port.writable) throw new Error("El puerto no está disponible para lectura y escritura.");
@@ -443,7 +401,6 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       setOled("");
       setOledMessage("");
       setLines([]);
-      setWifiSetupMessage("");
       setFirmwareInfo("");
       setPhase("open");
       setAssemblyReadings(undefined);
@@ -452,13 +409,9 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
           if (session.assemblyReady) void send({ cmd: "assembly.get" }, false);
         }, 500);
         replyTimeout = window.setTimeout(() => {
-          if (!session.closing && !session.replyReceived) setNotice("Selecciona el puerto USB del RP2040 y comprueba que tenga cargado SmartHome_RP2040.ino.");
+          if (!session.closing && !session.replyReceived) setNotice("Selecciona el puerto USB del RP2040 y comprueba que esté ejecutando Casa completa.");
         }, 3500);
       } else {
-        if (session.writeWifiSetup) {
-          setWifiSsid("");
-          void session.writeWifiSetup(new TextEncoder().encode("wifi.status\n")).catch(() => {});
-        }
         void send({ cmd: "status.get" });
         void send({ cmd: "serial.help" }, false, "help");
         session.helpTimeout = window.setTimeout(() => startTelemetry(session), 2500);
@@ -497,12 +450,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
         }
       }
       if (!session.closing && !session.rebooting) {
-        if (session.wifiSetupTimeout !== undefined) {
-          setShowWifiSetup(true);
-          setWifiSetupMessage("Bluetooth se desconectó antes de confirmar la red. Vuelve a conectar el ESP32 y comprueba si la OLED muestra la IP antes de reintentar.");
-        } else {
-          setNotice(`Se perdió la conexión por ${method}.`);
-        }
+        setNotice(`Se perdió la conexión por ${method}.`);
       }
     } catch (error) {
       if (!session.closing && !session.rebooting && !(error instanceof DOMException && error.name === "NotFoundError")) {
@@ -514,7 +462,6 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       window.clearTimeout(session.helpTimeout);
       window.clearInterval(assemblyPoll);
       window.clearTimeout(session.fanRequest?.timeout);
-      window.clearTimeout(session.wifiSetupTimeout);
       session.closing = true;
       if (sessionRef.current === session) setPhase("closing");
       await session.reader?.cancel().catch(() => {});
@@ -529,52 +476,10 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       if (opened && method === "Web Serial") await port?.close().catch(() => {});
       if (sessionRef.current === session) {
         sessionRef.current = null;
-        setWifiSetupPending(false);
-        setWifiPassword("");
-        setShowWifiPassword(false);
         setAssemblyReadings(undefined);
         setPhase("idle");
         if (session.openFullDemo) window.location.hash = "serial";
       }
-    }
-  }
-
-  async function configureWifi() {
-    const session = sessionRef.current;
-    if (!session?.writeWifiSetup || session.closing || session.wifiSetupTimeout !== undefined) return;
-    const encoder = new TextEncoder();
-    const ssid = encoder.encode(wifiSsid);
-    const password = encoder.encode(wifiPassword);
-    if (!ssid.length || ssid.length > 32 || ssid.includes(0) || password.includes(0) ||
-        (password.length !== 0 && (password.length < 8 ||
-          (password.length > 63 && !/^[0-9a-fA-F]{64}$/.test(wifiPassword))))) {
-      setWifiSetupMessage("El nombre admite hasta 32 bytes. Usa una contraseña de 8 a 63 bytes, una clave hexadecimal de 64 dígitos o deja el campo vacío para una red abierta.");
-      return;
-    }
-    const hex = (bytes: Uint8Array) => Array.from(bytes, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    setWireless("Bluetooth LE");
-    setWifiSetupPending(true);
-    setWifiSetupMessage("Enviando la configuración Wi-Fi por Bluetooth…");
-    session.wifiSetupTimeout = window.setTimeout(() => {
-      session.wifiSetupTimeout = undefined;
-      setWifiSetupPending(false);
-      setWifiSetupMessage("El ESP32 no confirmó la configuración. Comprueba que tenga el sketch actualizado.");
-    }, 60000);
-    try {
-      await session.writeWifiSetup(encoder.encode(`wifi.setup:${hex(ssid)}:${hex(password)}\n`));
-      if (sessionRef.current === session) {
-        setWifiPassword("");
-        setShowWifiPassword(false);
-        if (session.wifiSetupTimeout !== undefined) setWifiSetupMessage("Conectando el ESP32 a la red…");
-      }
-    } catch (error) {
-      if (sessionRef.current !== session || session.closing) return;
-      window.clearTimeout(session.wifiSetupTimeout);
-      session.wifiSetupTimeout = undefined;
-      setWifiSetupPending(false);
-      setWifiSetupMessage(error instanceof Error
-        ? `No se pudo enviar la configuración. ${error.message}`
-        : "No se pudo enviar la configuración Wi-Fi.");
     }
   }
 
@@ -679,7 +584,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
         </div>}
         {(notice || !serial) && <p className={s.feedback} role="status">{notice || "Abre la página en Chrome o Edge por HTTPS o localhost para usar Web Serial."}</p>}
       </div>
-      {!assembly.finish && connected && <div className={s.viewport}><AssemblyTests modules={assembly.modules} data={assemblyReadings} send={(command) => void send(command)} /></div>}
+      {!assembly.finish && (connected || assembly.modules.length > 0) && <div className={s.viewport}><AssemblyTests modules={assembly.modules} data={connected ? assemblyReadings : undefined} send={(command) => void send(command)} /></div>}
     </div>
   );
 
@@ -708,73 +613,18 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
               {!serial && <p className={s.feedback}>Abre la página en Chrome o Edge por HTTPS o localhost para usar Web Serial.</p>}
             </section>
             <section className={s.connectionOption} aria-labelledby="esp32-connection">
-              <h2 id="esp32-connection">ESP32 · Wi-Fi o Bluetooth LE</h2>
+              <h2 id="esp32-connection">ESP32 · Wi-Fi</h2>
+              <p>Configura la red en el programa Control por Wi-Fi e introduce la IP que muestra el ESP32.</p>
               <form className={s.actions} onSubmit={(event) => {
                 event.preventDefault();
-                if (wireless === "Wi-Fi") {
-                  void connect("Wi-Fi", async () => wifiPort(address.trim()));
-                } else if (bluetooth) {
-                  void connect("Bluetooth LE", () => requestBluetoothPort(bluetooth));
-                }
+                void connect("Wi-Fi", async () => wifiPort(address.trim()));
               }}>
-                <select aria-label="Conexión inalámbrica" value={wireless}
-                  onChange={(event) => setWireless(event.target.value === "Wi-Fi" ? "Wi-Fi" : "Bluetooth LE")}>
-                  <option>Wi-Fi</option>
-                  <option>Bluetooth LE</option>
-                </select>
-                {wireless === "Wi-Fi" && (
-                  <input aria-label="Dirección IP del ESP32" placeholder="Dirección IP del ESP32" value={address} required
-                    onChange={(event) => setAddress(event.target.value)} />
-                )}
-                <button type="submit" disabled={wireless === "Bluetooth LE" && !bluetooth}>Conectar ESP32</button>
-                <button type="button" aria-expanded={showWifiSetup && wireless === "Bluetooth LE"}
-                  onClick={() => {
-                    setWireless("Bluetooth LE");
-                    setShowWifiSetup(wireless !== "Bluetooth LE" || !showWifiSetup);
-                  }}>Editar o recuperar Wi-Fi por Bluetooth</button>
-                {wireless === "Bluetooth LE" && !bluetooth && (
-                  <span>{window.isSecureContext
-                    ? "Web Bluetooth no está disponible en este navegador o sistema. Prueba Chrome en un dispositivo compatible."
-                    : "Para usar Web Bluetooth, abre la web por HTTPS o, si ejecutas el servidor en este equipo, usa la URL localhost que muestra npm run dev."}</span>
-                )}
+                <input aria-label="Dirección IP del ESP32" placeholder="Dirección IP del ESP32" value={address} required
+                  onChange={(event) => setAddress(event.target.value)} />
+                <button type="submit">Conectar ESP32</button>
               </form>
             </section>
           </div>
-        )}
-        {(bluetoothConnected || (phase === "idle" && wireless === "Bluetooth LE" && showWifiSetup)) && (
-          <form className={s.actions} onSubmit={(event) => {
-            event.preventDefault();
-            void configureWifi();
-          }}>
-            <p className={s.demoNotice}><strong>Versión demostrativa.</strong> Usa una red de pruebas. Bluetooth envía la contraseña Wi-Fi sin cifrar. Evita usar esta versión en producción.</p>
-            <label>
-              Nombre de la red Wi-Fi (SSID)
-              <input placeholder="SSID visible u oculto" required disabled={!bluetoothConnected}
-                aria-describedby="wifi-ssid-help" value={wifiSsid} onChange={(event) => setWifiSsid(event.target.value)} />
-              <small id="wifi-ssid-help">Si la red está oculta, escribe su nombre exacto.</small>
-            </label>
-            <div className={s.actions}>
-              <input id="wifi-password" aria-label="Contraseña de la red Wi-Fi" placeholder="Contraseña de la red Wi-Fi"
-                type={showWifiPassword ? "text" : "password"} autoComplete="off" value={wifiPassword} disabled={!bluetoothConnected}
-                onChange={(event) => setWifiPassword(event.target.value)} />
-              <button type="button" aria-controls="wifi-password" disabled={!bluetoothConnected}
-                onClick={() => setShowWifiPassword((visible) => !visible)}>
-                {showWifiPassword ? "Ocultar contraseña" : "Mostrar contraseña"}
-              </button>
-            </div>
-            <button type="submit" disabled={!bluetoothConnected || wifiSetupPending}>Guardar red Wi-Fi</button>
-            {bluetoothConnected && wireless === "Wi-Fi" && !wifiSetupPending ? (
-              <div className={s.wifiResult}>
-                <div className={s.wifiAddress} role="status">
-                  <span>{wifiSetupMessage || "Red guardada"}</span>
-                  <span>IP del ESP32 <code>{address}</code></span>
-                </div>
-                <button type="button" onClick={disconnect}>Continuar por Wi-Fi</button>
-              </div>
-            ) : (
-              <span role="status">{wifiSetupMessage || (!bluetoothConnected && "Pulsa Conectar ESP32 y selecciona UNIT Smart Home.")}</span>
-            )}
-          </form>
         )}
         <nav className={s.views} aria-label="Vistas del monitor">
           {VIEWS.map(({ id, label }) => (
@@ -980,7 +830,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
             <pre className={s.log} ref={logRef} tabIndex={0} aria-label="Registro serie">{lines.join("\n") || "Sin datos serie."}</pre>
             <details className={s.serialGuide}>
               <summary>Comandos e instrucciones del RP2040</summary>
-              <p>En el monitor de Arduino, elige el puerto del RP2040, 115200 baudios y Nueva línea. Envía un objeto JSON por línea.</p>
+              <p>En una terminal serie, elige el puerto del RP2040, 115200 baudios y Nueva línea. Envía un objeto JSON por línea.</p>
               <div className={s.actions}>
                 {SERIAL_EXAMPLES.map(({ label, payload }) => (
                   <button key={label} type="button" onClick={() => setCommand(JSON.stringify(payload))}>{label}</button>

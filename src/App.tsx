@@ -1,13 +1,14 @@
-import workshopSketch from "../duino/duino.ino?url";
 import { useEffect, useState } from "react";
+import { FirmwareSources } from "@/features/source/SourceCode";
 import { Section } from "@/ui/Section";
 import { EspFlasher } from "@/features/flasher/EspFlasher";
-import { loadManifest, firmwareUrl, type FirmwareManifest } from "@/features/flasher/manifest";
+import { Uf2Loader } from "@/features/flasher/Uf2Loader";
+import { loadManifest, type FirmwareManifest } from "@/features/flasher/manifest";
 import { PinMap } from "@/features/pinmap/PinMap";
 import { PcaChannelMap } from "./taller/PcaChannelMap";
 import { Checklist } from "@/features/checklist/Checklist";
 import {
-  BUILD, CODE, DELICATE, DUALMCU_REPO, FIRMWARE, FIRST_TEST, HERO, NAV, NEEDS, ORDER_TIP, REPO, RULES, SERVO, SERVO_POWER_NOTE, SHOP,
+  BUILD, DELICATE, FIRMWARE, FIRST_TEST, HERO, NAV, NEEDS, ORDER_TIP, REPO, RULES, SERVO, SERVO_POWER_NOTE, SHOP,
   TROUBLE, VALIDATE, WIKI, img,
 } from "@/content/kit";
 import fs from "@/features/flasher/Flasher.module.css";
@@ -71,28 +72,15 @@ export function App() {
             </div>
             <div className={s.card}>
               <h3>{FIRMWARE.rp2040.title}</h3>
-              <ol className={s.steps}>{FIRMWARE.rp2040.steps.map((t) => <li key={t}>{t}</li>)}</ol>
-              {manifest
-                ? <a className={fs.primary} href={firmwareUrl(manifest.rp2040.uf2)} download>Descargar .uf2 del RP2040</a>
-                : <p className={fs.warn}>El .uf2 aún no está publicado en este sitio. Usa la opción de Arduino IDE de abajo.</p>}
+              <Uf2Loader manifest={manifest} />
             </div>
           </div>
           <figure className={s.figure}>
             <img src={img("dualmcu_botones.jpg")} alt="Botones de la DualMCU ONE" loading="lazy" />
             <figcaption>{FIRMWARE.buttons}</figcaption>
           </figure>
+          <p><a href="#codigo">Ver los programas MicroPython</a></p>
           <p className={s.check}>{FIRMWARE.check}</p>
-          <details className={s.details}>
-            <summary>{FIRMWARE.ide.title}</summary>
-            <p><a href={workshopSketch} download="duino.ino">Descargar sketch RP2040 del taller</a></p>
-            <p>{FIRMWARE.ide.boards} <a href={DUALMCU_REPO}>README de la DualMCU ONE</a>.</p>
-            <div className={s.two}>
-              <div><h4>Librerías RP2040</h4><ul className={s.chips}>{FIRMWARE.ide.libsRp.map((l) => <li key={l}>{l}</li>)}</ul></div>
-              <div><h4>Librerías ESP32</h4><ul className={s.chips}>{FIRMWARE.ide.libsEsp.map((l) => <li key={l}>{l}</li>)}</ul></div>
-            </div>
-            <ol className={s.steps}>{FIRMWARE.ide.steps.map((t) => <li key={t}>{t}</li>)}</ol>
-            <p>Código: <a href={REPO}>{REPO.replace("https://", "")}</a></p>
-          </details>
         </Section>
 
         <Section id="servo" step="1" title="Centra el servo antes de montar la puerta" lead={SERVO.intro}>
@@ -154,11 +142,8 @@ export function App() {
           </div>
         </Section>
 
-        <Section id="codigo" title="El código" lead={CODE.intro}>
-          <div className={s.two}>
-            <pre className={s.code}>{CODE.tree}</pre>
-            <pre className={s.code}>{CODE.defines}</pre>
-          </div>
+        <Section id="codigo" title="Código MicroPython">
+          <FirmwareSources />
           <p>Repositorio: <a href={REPO}>{REPO.replace("https://", "")}</a> · <a href={WIKI}>Wiki DevLab</a> · <a href={SHOP}>Tienda</a></p>
         </Section>
       </main>

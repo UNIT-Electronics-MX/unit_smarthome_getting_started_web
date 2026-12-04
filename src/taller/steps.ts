@@ -9,7 +9,7 @@ export type Phase = "Prepara" | "Arma y conecta" | "Revisa";
 export type Stage =
   | { kind: "parts" }
   | { kind: "board" }
-  | { kind: "house"; assembled: readonly number[]; view: View; lit?: boolean; images: readonly StageImage[] }
+  | { kind: "house"; assembled: readonly number[]; view: View; lit?: boolean }
   | { kind: "reference"; images: readonly StageImage[] }
   | { kind: "shield" };
 
@@ -40,16 +40,6 @@ const starterAssembly: AssemblyStep = {
 const buildOrder = [starterAssembly, ...ASSEMBLY_STEPS.filter(({ id }) => id !== "8" && id !== "2")];
 const houseSteps = [Number(STARTER_MOUNT.base.id), ...buildOrder.map(({ id }) => Number(id))];
 
-function assemblyImages(assembly: AssemblyStep): StageImage[] {
-  return assembly.views.map((caption, i) => ({ src: img(`armado/${assembly.id}-${i + 1}.webp`), caption }));
-}
-
-const starterImages = [
-  ...assemblyImages(STARTER_MOUNT.wall),
-  { src: img("armado/servo.webp"), caption: "Conexión de prueba para centrar el SG90 por CH0. Con el Shield adaptado, VCC y V+ del PCA9685 reciben 3.3 V." },
-  ...assemblyImages(STARTER_MOUNT.base),
-];
-
 export const STEPS: Step[] = [
   { id: "piezas", phase: "Prepara", title: "Reúne las piezas", stage: { kind: "parts" } },
   { id: "programa", phase: "Prepara", title: "Carga el programa", stage: { kind: "board" } },
@@ -65,10 +55,9 @@ export const STEPS: Step[] = [
   ...buildOrder.flatMap((assembly, i): Step[] => {
     const n = Number(assembly.id);
     const closing = i === buildOrder.length - 1;
-    const images = i === 0 ? starterImages : assemblyImages(assembly);
     const step: Step = {
       id: `armado-${assembly.id}`, phase: closing ? "Revisa" : "Arma y conecta", title: assembly.title, assembly,
-      stage: { kind: "house", assembled: houseSteps.slice(0, i + 2), view: STEP_VIEW[n] ?? "front", images },
+      stage: { kind: "house", assembled: houseSteps.slice(0, i + 2), view: STEP_VIEW[n] ?? "front" },
     };
     return closing ? [CONNECTIONS, step] : [step];
   }),
@@ -76,7 +65,6 @@ export const STEPS: Step[] = [
     id: "enciende", phase: "Revisa", title: "Enciende y prueba",
     stage: {
       kind: "house", assembled: houseSteps, view: "front", lit: true,
-      images: [{ src: img("foto_casa.jpg"), caption: "Foto del kit original con las dos plantas y el panel trasero en su sitio." }],
     },
   },
 ];

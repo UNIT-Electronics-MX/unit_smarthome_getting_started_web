@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { MODULES, type ModuleId } from "@/content/kit";
+import { partImage, partPhoto } from "@/content/partImages";
 import s from "./SerialPanel.module.css";
 
 type Reading = [label: string, key: string, unit?: string];
@@ -24,8 +25,8 @@ const tests: Record<ModuleId, Test> = {
     ],
   },
   oled: { text: "Comprueba que la OLED muestra el mensaje de prueba.", readings: [["OLED responde", "oled"]], actions: [{ label: "Probar pantalla", command: { cmd: "oled.test", seconds: 3 } }] },
-  enc: { text: "Gira el encoder en ambos sentidos y presiona el botón.", readings: [["Pulsos de giro", "encoder"], ["Pulsador", "pressed"]] },
-  rfid: { text: "Acerca una tarjeta o el llavero y verifica que aparezca su UID.", readings: [["Lector responde", "rfid"], ["Última tarjeta", "uid"]] },
+  enc: { text: "Gira la perilla a la derecha y luego a la izquierda. El contador debe cambiar en sentidos opuestos. Mantén presionado el eje hasta ver «Presionado» y suéltalo para ver «Suelto».", readings: [["Pulsos de giro", "encoder"], ["Pulsador", "pressed"]] },
+  rfid: { text: "Acerca la tarjeta o el llavero al lector RC522. El código de la tarjeta o del llavero debe aparecer en «Último UID».", readings: [["Lector responde", "rfid"], ["Último UID", "uid"]] },
   buzzer: { text: "Escucha un tono corto en el buzzer.", actions: [{ label: "Reproducir tono", command: { cmd: "sound.play", hz: 2000, ms: 250 } }] },
   flame: { text: "Observa la salida digital del sensor. La prueba muestra la lectura sin activar la alarma de la casa.", readings: [["Detección", "flame"]] },
   touch: { text: "Toca el sensor y comprueba que cambie su estado.", readings: [["Toque", "touch"]] },
@@ -42,6 +43,7 @@ function displayReading(value: unknown, unit = "") {
 }
 
 function assemblyReading(key: string, value: unknown, unit?: string) {
+  if (key === "pressed" && typeof value === "boolean") return value ? "Presionado" : "Suelto";
   if (key === "pca" && typeof value === "boolean") return value ? "Responde" : "Sin respuesta";
   if (key === "pca_address") return <code>{displayReading(value)}</code>;
   return displayReading(value, unit);
@@ -57,36 +59,43 @@ export function AssemblyTests({ modules, data, send }: {
   const oledText = oledMessage.trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   if (!modules.length) return <p>{data ? "El RP2040 responde por USB." : "Conecta el RP2040 para comprobar que responde SmartHome_RP2040."}</p>;
   return (
-    <div className={s.grid}>
+    <div className={s.assemblyTests}>
       {modules.map((id) => {
         const test = tests[id];
+        const name = MODULES.find((module) => module.id === id)?.name;
+        const photo = partPhoto(id) ?? partImage(id)?.src;
         return (
-          <section className={s.card} key={id}>
-            <h2>{MODULES.find((module) => module.id === id)?.name}</h2>
-            <p>{test.text}</p>
-            {test.readings && <dl className={s.sensors}>{test.readings.map(([label, key, unit]) => (
-              <div key={key}><dt>{label}</dt><dd>{assemblyReading(key, data?.[key], unit)}</dd></div>
-            ))}</dl>}
-            {test.actions && <div className={s.actions}>{test.actions.map(({ label, command }) => (
-              <button type="button" key={label} disabled={!data || (id === "servo" && data.pca === false)} onClick={() => send(command)}>{label}</button>
-            ))}</div>}
-            {id === "oled" && <form className={s.actions} onSubmit={(event) => {
-              event.preventDefault();
-              if (data?.oled === true && /^[ -~]{1,60}$/.test(oledText)) send({ cmd: "oled.message", text: oledText, seconds: 10 });
-            }}>
-              <label>Mensaje para la OLED
-                <input value={oledMessage} maxLength={60} onChange={(event) => setOledMessage(event.target.value)} />
-              </label>
-              <button type="submit" disabled={data?.oled !== true || !/^[ -~]{1,60}$/.test(oledText)}>Enviar mensaje</button>
-            </form>}
-            {test.readings && !test.actions && <div className={s.actions}>
-              <button type="button" disabled={!data} onClick={() => send({ cmd: "assembly.get" })}>Probar lectura</button>
-            </div>}
-            {id !== "motor" && <div className={`${s.actions} ${s.assemblyResult}`} role="group" aria-label="Verificación manual">
-              <span>Verificación manual</span>
-              <button type="button" disabled={!data} aria-pressed={results[id] === true} onClick={() => setResults({ ...results, [id]: true })}>Funciona</button>
-              <button type="button" disabled={!data} aria-pressed={results[id] === false} onClick={() => setResults({ ...results, [id]: false })}>No funciona</button>
-            </div>}
+          <section className={s.card} key={id} aria-label={`Prueba de ${name}`}>
+            <header className={s.assemblyPart}>
+              {photo && <img src={photo} alt="" width={72} height={72} />}
+              <h2>{name}</h2>
+            </header>
+            <div className={s.assemblyProcedure}>
+              <p>{test.text}</p>
+              {test.readings && <dl className={s.sensors}>{test.readings.map(([label, key, unit]) => (
+                <div key={key}><dt>{label}</dt><dd>{assemblyReading(key, data?.[key], unit)}</dd></div>
+              ))}</dl>}
+              {test.actions && <div className={s.actions}>{test.actions.map(({ label, command }) => (
+                <button type="button" key={label} disabled={!data || (id === "servo" && data.pca === false)} onClick={() => send(command)}>{label}</button>
+              ))}</div>}
+              {id === "oled" && <form className={s.actions} onSubmit={(event) => {
+                event.preventDefault();
+                if (data?.oled === true && /^[ -~]{1,60}$/.test(oledText)) send({ cmd: "oled.message", text: oledText, seconds: 10 });
+              }}>
+                <label>Mensaje para la OLED
+                  <input value={oledMessage} maxLength={60} onChange={(event) => setOledMessage(event.target.value)} />
+                </label>
+                <button type="submit" disabled={data?.oled !== true || !/^[ -~]{1,60}$/.test(oledText)}>Enviar mensaje</button>
+              </form>}
+              {test.readings && !test.actions && <div className={s.actions}>
+                <button type="button" disabled={!data} onClick={() => send({ cmd: "assembly.get" })}>Probar lectura</button>
+              </div>}
+              {id !== "motor" && <div className={`${s.actions} ${s.assemblyResult}`} role="group" aria-label="Verificación manual">
+                <span>Verificación manual</span>
+                <button type="button" disabled={!data} aria-pressed={results[id] === true} onClick={() => setResults({ ...results, [id]: true })}>Funciona</button>
+                <button type="button" disabled={!data} aria-pressed={results[id] === false} onClick={() => setResults({ ...results, [id]: false })}>No funciona</button>
+              </div>}
+            </div>
           </section>
         );
       })}

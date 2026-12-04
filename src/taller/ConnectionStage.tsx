@@ -1,12 +1,12 @@
+import type { FirmwareManifest } from "@/features/flasher/manifest";
+import { MicroPythonPage } from "@/features/micropython/MicroPythonPage";
 import { useId, useState, type ReactNode } from "react";
-import { CASA_ALL_STEPS, CASA_PART_NODES } from "@/content/casa";
 import { MODULES, moduleAtShieldRow, SHIELD_ROWS, type ModuleId, type ModuleInfo } from "@/content/kit";
 import { PcaInputWiring, PinoutDetail } from "@/features/pinmap/PinoutDetail";
 import { ShieldBoard } from "@/features/pinmap/ShieldBoard";
 import { WiringDiagram } from "@/features/pinmap/WiringDiagram";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
-import { Casa3D } from "./Casa3D";
 import { PcaChannelMap, usesPcaChannelMap } from "./PcaChannelMap";
 import { NeoPinout } from "./NeoPinout";
 import { hasPhysicalPinout, PhysicalPinout } from "./PhysicalPinout";
@@ -20,55 +20,72 @@ const DESTINATIONS = [
 ] as const;
 const usedRows = SHIELD_ROWS.filter(({ pin }) => moduleAtShieldRow(pin)).map(({ pin }) => pin);
 
-export function ConnectionStage({ selected, onSelect, onPart }: {
+export function ConnectionStage({ selected, onSelect, onPart, manifest, connectionTarget }: {
   selected: ModuleId;
+  manifest: FirmwareManifest | null;
+  connectionTarget?: HTMLElement | null;
   onSelect: (id: ModuleId) => void;
   onPart: (id: ModuleId) => void;
 }) {
-  const [view, setView] = useState<"casa" | "shield">("shield");
   const module = MODULES.find(({ id }) => id === selected)!;
   const pcaMap = usesPcaChannelMap(selected);
+  const [showPinout, setShowPinout] = useState(false);
 
   return (
     <div className={s.stage}>
-      <label className={s.picker}>
-        <span>Módulo a revisar</span>
-        <select value={selected} onChange={(event) => {
-          const next = MODULES.find(({ id }) => id === event.target.value);
-          if (next) onSelect(next.id);
-        }}>
-          {DESTINATIONS.map((group) => (
-            <optgroup key={group.id} label={group.label}>
-              {MODULES.filter(({ dest }) => dest === group.id).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
-            </optgroup>
-          ))}
-        </select>
-        <span className={s.views} role="group" aria-label="Vista">
-          <button type="button" className={buttons.button} aria-pressed={view === "casa"} onClick={() => setView("casa")}>Casa 3D</button>
-          <button type="button" className={buttons.button} aria-pressed={view === "shield"} onClick={() => setView("shield")}>{pcaMap ? "Mapa del PCA9685" : "Mapa del Shield"}</button>
-        </span>
-      </label>
+      <div className={s.stageTools}>
+        <label className={s.picker}>
+          <span>Módulo</span>
+          <select value={selected} onChange={(event) => {
+            const next = MODULES.find(({ id }) => id === event.target.value);
+            if (next) onSelect(next.id);
+          }}>
+            {DESTINATIONS.map((group) => (
+              <optgroup key={group.id} label={group.label}>
+                {MODULES.filter(({ dest }) => dest === group.id).map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
+              </optgroup>
+            ))}
+          </select>
+        </label>
+        <div className={s.quickPick} role="group" aria-label="Conexiones del servo">
+          <button type="button" className={buttons.button} aria-pressed={!pcaMap} onClick={() => { setShowPinout(false); if (pcaMap) onSelect("ldr"); }}>Sensor Shield</button>
+          <button type="button" className={buttons.button} aria-pressed={selected === "pca"} onClick={() => { setShowPinout(false); onSelect("pca"); }}>PCA9685</button>
+          <button type="button" className={buttons.button} aria-pressed={selected === "servo"} onClick={() => { setShowPinout(false); onSelect("servo"); }}>Servo CH0</button>
+        </div>
+      </div>
 
       <div className={s.panes}>
-        <div className={s.map}>
-          {view === "casa"
-            ? <Casa3D assembled={CASA_ALL_STEPS} focus={CASA_PART_NODES[module.id] ?? []} label={`Casa en 3D con ${module.name} resaltado`} />
-            : pcaMap ? <PcaChannelMap module={selected} /> : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
-                const next = moduleAtShieldRow(row);
-                if (next) onSelect(next.id);
-              }} />}
-        </div>
-        <ConnectionPanel module={module} onPart={onPart} />
+        <MicroPythonPage manifest={manifest} view="programas" module={selected} connectionTarget={connectionTarget} />
+        <section className={s.diagramPane} aria-label={`Conexiones de ${module.name}`}>
+          <div className={s.diagramHead}>
+            <h3>{module.name}</h3>
+            <div className={s.views} role="group" aria-label="Vista de conexiones">
+              <button type="button" className={buttons.button} aria-pressed={!showPinout} onClick={() => setShowPinout(false)}>Mapa</button>
+              <button type="button" className={buttons.button} aria-pressed={showPinout} onClick={() => setShowPinout(true)}>Cableado</button>
+            </div>
+          </div>
+          {showPinout
+            ? <ConnectionPanel module={module} onPart={onPart} />
+            : <div className={s.map}>
+                {pcaMap ? <PcaChannelMap module={selected} /> : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
+                  const next = moduleAtShieldRow(row);
+                  if (next) onSelect(next.id);
+                }} />}
+              </div>}
+        </section>
       </div>
     </div>
   );
 }
 
-export function ConnectionPanel({ module, onPart, picker, assembly }: {
+export function ConnectionPanel({ module, onPart, picker, assembly, code, codeVisible, onCodeChange }: {
   module: ModuleInfo;
   onPart: (id: ModuleId) => void;
   picker?: ReactNode;
   assembly?: boolean;
+  code?: ReactNode;
+  codeVisible?: boolean;
+  onCodeChange?: (show: boolean) => void;
 }) {
   const [diagramOpen, setDiagramOpen] = useState(false);
   const heading = useId();
@@ -82,15 +99,23 @@ export function ConnectionPanel({ module, onPart, picker, assembly }: {
     <aside id={assembly ? "assembly-pinout" : undefined} className={s.module} aria-labelledby={heading} tabIndex={assembly ? -1 : undefined} data-picker={picker ? true : undefined}>
       {picker}
       <header className={s.moduleHead}>
-        <h3 id={heading}>{module.id === "pca" ? "Conecta el PCA9685" : `Pinout · ${module.name}`}</h3>
+        <h3 id={heading}>{codeVisible ? "Pruebas de conexión" : module.id === "pca" ? "Conecta el PCA9685" : `Pinout · ${module.name}`}</h3>
+        {code && <div className={s.views} role="group" aria-label="Panel del módulo">
+          <button type="button" className={buttons.button} aria-pressed={!codeVisible} onClick={() => onCodeChange?.(false)}>Cableado</button>
+          <button type="button" className={buttons.button} aria-pressed={!!codeVisible} onClick={() => onCodeChange?.(true)}>Prueba USB</button>
+        </div>}
       </header>
-      <div key={module.id} className={s.pins} tabIndex={0} role="region" aria-label="Pinout y destino de cada cable">
+      <div key={module.id} className={s.pins} hidden={codeVisible} tabIndex={0} role="region" aria-label="Pinout y destino de cada cable">
         {module.id === "rfid" && <p className={s.warning}>Alimenta el RC522 desde el pin 3V3 de la DualMCU ONE.</p>}
         {pinout}
         {module.id !== "rfid" && module.danger && <p className={s.warning}>{module.danger}</p>}
         {module.note && <p className={s.note}>{module.note}</p>}
       </div>
-      <footer className={s.actions}>
+      {code && <div className={s.pins} hidden={!codeVisible}>
+        <p className={s.note}>Desconecta la alimentación y el USB antes de cambiar el cableado.</p>
+        {code}
+      </div>}
+      <footer className={s.actions} hidden={codeVisible}>
         <button type="button" className={buttons.button} aria-haspopup="dialog" onClick={() => setDiagramOpen(true)}>{module.id === "pca" ? "Ampliar conexiones" : "Ampliar diagrama"}</button>
         <button type="button" className={buttons.button} onClick={() => onPart(module.id)}>Ver ficha</button>
       </footer>

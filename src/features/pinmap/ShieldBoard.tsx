@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { SHIELD_ROWS, type ModuleInfo, type ShieldTerminal } from "@/content/kit";
+import { img, SHIELD_ROWS, type ModuleInfo, type ShieldTerminal } from "@/content/kit";
 import { DiagramScaleControls, DiagramViewport, type DiagramScale } from "@/ui/DiagramViewport";
+import { ExpandableImage } from "@/ui/ExpandableImage";
+import { ManualDialog } from "@/ui/ManualDialog";
+import buttons from "@/ui/ManualButton.module.css";
 import { wireColors } from "./WiringDiagram";
 import s from "./ShieldBoard.module.css";
 
@@ -108,6 +111,7 @@ export function ShieldBoard({ module, usedRows = [], onPickRow, fit = false }: P
   const height = vbBottom - vbTop;
 
   // En pantallas angostas la placa se desliza: centra la vista en los pines del módulo.
+  const [qwiicOpen, setQwiicOpen] = useState(false);
   const scroller = useRef<HTMLDivElement>(null);
   const focusX = callouts.length ? (callouts.some((c) => c.side === "left") ? 150 : 650) : route ? 180 : undefined;
   useEffect(() => {
@@ -267,7 +271,10 @@ export function ShieldBoard({ module, usedRows = [], onPickRow, fit = false }: P
     <figure className={`${s.figure} ${fit ? s.fit : ""}`}>
       {fit ? (
         <>
-          <div className={s.scale}><DiagramScaleControls scale={scale} onScale={setScale} /></div>
+          <div className={s.mapTools}>
+            <button type="button" className={buttons.button} aria-haspopup="dialog" onClick={() => setQwiicOpen(true)}>Qwiic al Hub I²C</button>
+            <DiagramScaleControls scale={scale} onScale={setScale} />
+          </div>
           <DiagramViewport scale={scale} aspect={width / height} label="Explorar el mapa del Shield a esta escala">{drawing}</DiagramViewport>
         </>
       ) : (
@@ -278,6 +285,20 @@ export function ShieldBoard({ module, usedRows = [], onPickRow, fit = false }: P
         La Shield encaja sobre la DualMCU ONE: USB C y jack quedan abajo. Junto a cada pin va el GPIO del RP2040.
         {route && " El Qwiic de la DualMCU queda bajo la Shield: conéctalo antes de montarla."}
       </figcaption>
+      {qwiicOpen && <ManualDialog title="Qwiic del RP2040 al Hub I²C" onClose={() => setQwiicOpen(false)}>
+        <div className={s.qwiicReference}>
+          <p>Conecta el cable al RP2040 y a cualquier puerto del Hub I²C antes de montar el Shield.</p>
+          <ExpandableImage src={img("armado/8-3.webp")} title="Cable Qwiic antes de colocar el Shield" />
+          <ul className={s.qwiicPins} aria-label="Señales del puerto Qwiic">
+            <li data-pin="gnd">GND</li>
+            <li data-pin="vcc">VCC · 3.3 V</li>
+            <li data-pin="sda">SDA</li>
+            <li data-pin="scl">SCL</li>
+          </ul>
+          <p>Empareja los pines por su nombre. Los colores de las etiquetas pueden diferir de los del cable.</p>
+          <ExpandableImage src={img("hub.png")} title="Diagrama del Hub I²C con la OLED, el AHT10 y el PCA9685" />
+        </div>
+      </ManualDialog>}
     </figure>
   );
 }

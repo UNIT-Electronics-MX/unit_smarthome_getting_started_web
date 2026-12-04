@@ -6,8 +6,7 @@
 .files button[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
 .files button[aria-pressed="true"] span { color: #cbd3e1; }
 .about { display: grid; gap: 4px; max-inline-size: 85ch; }
-.about p, .original { margin: 0; }
-.original { color: var(--muted); font-size: .9rem; }
+.about { margin: 0; }
 
 /* El visor es siempre oscuro y define todos sus colores: no depende del tema del sistema. */
 .reader { color-scheme: dark; min-inline-size: 0; overflow: hidden; border-radius: 10px; background: #111624; color: #e6ebf5; }
@@ -15,13 +14,6 @@
 .fileBar span { font-family: var(--font-mono); overflow-wrap: anywhere; }
 .fileBar a { color: #ffab70; }
 .fileBar .primary { padding: 7px 12px; border-radius: 8px; background: var(--unit-orange); color: var(--unit-on-orange); font-weight: 700; text-decoration: none; }
-.reader pre { margin: 0; padding: 12px 0; max-block-size: max(440px, 68vh); overflow: auto; font-size: .875rem; tab-size: 4; }
+.reader pre { margin: 0; padding: 12px; max-block-size: max(440px, 68vh); overflow: auto; font-size: .875rem; tab-size: 4; }
 .reader pre:focus-visible { outline-offset: -2px; }
 .reader p { margin: 0; padding: 12px; }
-.line { display: block; min-block-size: 1lh; padding-inline-end: 14px; }
-.lineNumber { display: inline-block; min-inline-size: 4.5em; margin-inline-end: 12px; padding-inline-end: 8px; text-align: end; color: #8c98b3; border-inline-end: 1px solid #333c51; user-select: none; }
-.comment { color: #93a1bd; }
-.string { color: #a5dba0; }
-.directive { color: #ff9ccf; }
-.keyword { color: #8fb8ff; }
-.number { color: #ffbe7a; }

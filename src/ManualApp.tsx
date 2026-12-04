@@ -1,8 +1,8 @@
-import workshopSketch from "../duino/duino.ino?url";
 import { useEffect, useLayoutEffect, useState } from "react";
 import { Section } from "@/ui/Section";
 import { EspFlasher } from "@/features/flasher/EspFlasher";
-import { loadManifest, firmwareUrl, type FirmwareManifest } from "@/features/flasher/manifest";
+import { Uf2Loader } from "@/features/flasher/Uf2Loader";
+import { loadManifest, type FirmwareManifest } from "@/features/flasher/manifest";
 import { PinMap } from "@/features/pinmap/PinMap";
 import { PcaChannelMap } from "./taller/PcaChannelMap";
 import { Checklist } from "@/features/checklist/Checklist";
@@ -12,7 +12,7 @@ import { CadBrowser } from "@/features/cad/CadBrowser";
 import { FirmwareSources } from "@/features/source/SourceCode";
 import { ThemeSelect } from "@/ui/ThemeSelect";
 import {
-  DELICATE, DUALMCU_REPO, FIRMWARE, FIRST_TEST, NEEDS, REPO, RULES, SERVO, SERVO_POWER_NOTE, SHOP,
+  DELICATE, FIRMWARE, FIRST_TEST, NEEDS, REPO, RULES, SERVO, SERVO_POWER_NOTE, SHOP,
   TROUBLE, VALIDATE, WIKI, img,
 } from "@/content/kit";
 import s from "./ManualApp.module.css";
@@ -134,23 +134,12 @@ export function ManualApp() {
             <article className={s.card}><span className={s.cardLabel}>Procesador WiFi</span><h3>{FIRMWARE.esp32.title}</h3><p>{FIRMWARE.esp32.text}</p><EspFlasher manifest={manifest} /></article>
             <article className={s.card}>
               <span className={s.cardLabel}>Control de hardware</span><h3>{FIRMWARE.rp2040.title}</h3>
-              <ol className={s.steps}>{FIRMWARE.rp2040.steps.map((item) => <li key={item}>{item}</li>)}</ol>
-              {manifest ? <a className={s.primaryLink} href={firmwareUrl(manifest.rp2040.uf2)} download>Descargar firmware RP2040</a> : <p className={s.inlineWarn}>El archivo .uf2 todavía no está publicado. Usa la opción de Arduino IDE.</p>}
+              <Uf2Loader manifest={manifest} />
             </article>
           </div>
           <figure className={s.figure}><img src={img("dualmcu_botones.jpg")} alt="Botones de programación de la DualMCU ONE" loading="lazy" /><figcaption>{FIRMWARE.buttons}</figcaption></figure>
           <p className={s.check}>{FIRMWARE.check}</p>
-          <div className={s.resourceLinks}><a href="#codigo">Código y descarga para Arduino IDE</a></div>
-          <details className={s.details}>
-            <summary>{FIRMWARE.ide.title}</summary>
-            <p><a href={workshopSketch} download="duino.ino">Descargar sketch RP2040 del taller</a></p>
-            <p>{FIRMWARE.ide.boards} <a href={DUALMCU_REPO}>Consulta el README de DualMCU ONE</a>.</p>
-            <div className={s.two}>
-              <div><h4>Librerías RP2040</h4><ul className={s.chips}>{FIRMWARE.ide.libsRp.map((item) => <li key={item}>{item}</li>)}</ul></div>
-              <div><h4>Librerías ESP32</h4><ul className={s.chips}>{FIRMWARE.ide.libsEsp.map((item) => <li key={item}>{item}</li>)}</ul></div>
-            </div>
-            <ol className={s.steps}>{FIRMWARE.ide.steps.map((item) => <li key={item}>{item}</li>)}</ol>
-          </details>
+          <div className={s.resourceLinks}><a href="#codigo">Programas MicroPython</a></div>
         </Section>
         </div>
 
@@ -192,7 +181,7 @@ export function ManualApp() {
           <div className={s.tableWrap}><table className={s.table}><thead><tr><th>Síntoma</th><th>Causa probable</th><th>Qué revisar</th></tr></thead><tbody>{TROUBLE.map((item) => <tr key={item.what}><td>{item.what}</td><td>{item.why}</td><td>{item.fix}</td></tr>)}</tbody></table></div>
         </Section>}
 
-        {page === "codigo" && <Section id="codigo" primary title="Código del kit" lead="El ESP32 gestiona la red y la app. El RP2040 lee los sensores y controla la pantalla, el servo y el ventilador.">
+        {page === "codigo" && <Section id="codigo" primary title="Código del kit" lead="El ESP32 enlaza el control web por Wi-Fi. El RP2040 lee los sensores y controla la pantalla, el servo y el ventilador.">
           <FirmwareSources />
           <div className={s.resourceLinks}><a href={REPO}>Repositorio GitHub</a><a href={WIKI}>Wiki DevLab</a><a href={SHOP}>Ficha oficial del kit</a></div>
         </Section>}

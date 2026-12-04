@@ -19,8 +19,7 @@
   .toolbar { grid-template-columns: minmax(0, 1fr); padding: 10px; }
   .filterFields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(165px, .55fr); }
   .mobilePicker, .mobileFilters { display: none; }
-  .workspace { grid-template-columns: minmax(195px, .52fr) minmax(0, 1.48fr); }
-  .catalog { position: sticky; inset-block-start: var(--anchor-offset); display: grid; align-content: start; gap: 3px; max-block-size: max(190px, calc(100dvh - var(--anchor-offset) - 18px)); overflow: auto; padding: 3px; }
+  .catalog { display: flex; flex-wrap: wrap; gap: 6px; padding: 3px; }
 }
 .product { flex-wrap: wrap; justify-content: space-between; }
 .done { color: var(--ok-strong); font-size: .8125rem; font-weight: 700; }
@@ -49,7 +48,7 @@
 }
 .test { margin: 0; padding: 11px 13px; border-radius: var(--radius-m); }
 .test { border: 1px solid var(--line); background: var(--surface-quiet); }
-.test span { font-weight: 750; }
+.test h3 { margin: 0; font-size: 1rem; }
 .test p { margin: 3px 0 0; color: var(--muted); }
 
 .codePanel { display: grid; gap: 9px; padding: 0 10px 10px; }

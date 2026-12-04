@@ -1,6 +1,6 @@
 /**
  * Todo el contenido de la página. Los componentes solo dibujan lo que hay aquí.
- * Pines: software/RP2040/Smart_Home_RP_V1/parametros.h (GPIO) + pinout oficial de la DualMCU ONE (etiqueta del header).
+ * Pines: libraries/micropython/rp2040/casa.py (GPIO) + pinout oficial de la DualMCU ONE (etiqueta del header).
  */
 
 export const REPO = "https://github.com/UNIT-Electronics-MX/unit_kit_smarthome";
@@ -28,7 +28,7 @@ export const HERO = {
   kicker: "UNIT Electronics · DevLab",
   title: "Arma tu Smart Home sin quemar nada",
   lead: "Una casa inteligente con 21 módulos, controlada por la DualMCU ONE (ESP32 + RP2040). Esta guía va en el orden que funciona: primero el programa, luego el servo, al final los cables.",
-  facts: ["21 módulos", "ESP32 + RP2040", "App Android por WiFi", "Modo sin internet"],
+  facts: ["21 módulos", "ESP32 + RP2040", "Control por Wi-Fi", "Modo sin internet"],
 };
 
 export const NEEDS = [
@@ -53,32 +53,16 @@ export const VALIDATE = [
 
 /* ---------- Paso 0: firmware ---------- */
 export const FIRMWARE = {
-  intro: "Programa el RP2040 con la DualMCU ONE sobre la mesa, antes de montar la puerta. Esta versión del taller se maneja desde la pantalla y el encoder.",
+  intro: "Programa el RP2040 con la DualMCU ONE sobre la mesa, antes de montar la puerta.",
   esp32: {
-    title: "ESP32 · WiFi y app",
-    text: "Conecta la DualMCU por USB C y presiona el botón. El navegador carga el programa y los archivos de la página de configuración WiFi.",
+    title: "ESP32 · control por Wi-Fi",
+    text: "Conecta la DualMCU por USB C para instalar MicroPython. Después configura tu red y copia Control por Wi-Fi desde el editor.",
     hold: "Si se queda en \"Conectando\", mantén presionado FLASH (el botón del ESP32, junto a RST) hasta que empiece.",
   },
   rp2040: {
     title: "RP2040 · sensores, pantalla y servo",
-    steps: [
-      "Descarga el archivo .uf2.",
-      "Mantén presionado BOOT, presiona y suelta RP-RST, y suelta BOOT.",
-      "Aparece una unidad USB llamada RPI-RP2. Arrastra el .uf2 a esa unidad.",
-      "La unidad desaparece sola: el programa ya quedó cargado.",
-    ],
   },
-  check: "Para comprobar la carga, desconecta el USB, conecta la OLED al Hub I2C y el Hub al puerto Qwiic del RP2040. Al volver a alimentar, la pantalla muestra el logo de UNIT y el mensaje de inicio de sensores.",
-  ide: {
-    title: "Cómo cargar el código desde Arduino IDE",
-    boards: "Agrega los paquetes de placas de UNIT para RP2040 y ESP32; las ligas están en el README de la DualMCU ONE.",
-    libsRp: ["Adafruit GFX Library", "Adafruit SSD1306", "Adafruit NeoPixel", "MFRC522"],
-    libsEsp: ["ArduinoJson", "Async TCP", "ESP Async WebServer"],
-    steps: [
-      "Descarga duino.ino y guárdalo dentro de una carpeta llamada duino.",
-      "Abre duino/duino.ino en Arduino IDE. Selecciona la placa y el puerto del RP2040 y sube el programa.",
-    ],
-  },
+  check: "Después de copiar Casa completa, desconecta el USB, conecta la OLED al Hub I2C y el Hub al puerto Qwiic del RP2040. Al volver a alimentar, la pantalla muestra UNIT Smart Home.",
   buttons: "RP-RST y BOOT están junto al USB C. FLASH y RST están debajo del módulo metálico ESP32.",
 };
 
@@ -251,13 +235,13 @@ export const CHECKLIST_NOTE = "Completa los ocho puntos con la casa todavía abi
 
 export const FUTURE_MODULES = [
   "PIR HC-SR505. El módulo probado requiere 5 V y el Shield del taller entrega 3.3 V. Para retomarlo, queda pendiente validar la alimentación y el nivel de la señal de salida.",
-  "Receptor IR HX1838. La recepción del control remoto sigue pendiente de confirmar. El sketch nec_test queda como punto de partida para probar el protocolo NEC por separado.",
+  "Receptor IR HX1838. La recepción del control remoto sigue pendiente de confirmar.",
 ];
 
 export const FIRST_TEST = [
   "Conecta el eliminador de 12 V.",
-  "En unos segundos la OLED muestra el logo de UNIT y el mensaje de inicio de sensores.",
-  "Prueba un módulo a la vez con el menú de la pantalla y el encoder: tarjeta en el RFID, toque en el botón.",
+  "En unos segundos la OLED muestra UNIT Smart Home.",
+  "Prueba un módulo a la vez: pulsa el encoder para abrir la puerta, toca el timbre y acerca una tarjeta al RFID.",
   "Si algo huele a quemado, se calienta o la pantalla parpadea, desconecta y revisa el checklist.",
 ];
 
@@ -269,34 +253,6 @@ export const TROUBLE = [
   { what: "Un NeoPixel no enciende y los que siguen tampoco", why: "Cadena al revés", fix: "Shield a DIN, DOUT al siguiente DIN" },
   { what: "El RFID no lee", why: "SDA y RST cambiados, o alimentado a 5 V", fix: "Revisa D10 y D5; si se alimentó a 5 V probablemente se dañó" },
   { what: "Un sensor siempre marca lo mismo", why: "Está en otro pin, o se conectó AO en vez de DO", fix: "Compáralo con el mapa de pines" },
-  { what: "La app no ve la casa", why: "Falta el programa o los archivos del ESP32, o hay algo en D0 o D1", fix: "Repite el paso 0 del ESP32 y libera D0 y D1" },
+  { what: "El control web no ve la casa", why: "Falta el programa del ESP32, la red no está configurada o hay algo en D0 o D1", fix: "Repite el paso 0 del ESP32 y libera D0 y D1" },
   { what: "No aparece el puerto", why: "Cable USB solo de carga", fix: "Cambia el cable; para el RP2040 usa BOOT + RP-RST" },
 ];
-
-export const CODE = {
-  intro: "El programa está en dos partes, una por microcontrolador. Si quieres modificarlo, estos son los archivos y los pines que usa.",
-  tree: `unit_kit_smarthome/software
-├── ESP32/Smart_Home_App_ESP_COMV4   WiFi, servidor web y enlace con la app
-│   ├── Smart_Home_App_ESP_COMV4.ino
-│   ├── parameters.h                 UART con el RP2040: TX 17, RX 16
-│   └── data/                        página de configuración WiFi (LittleFS)
-├── RP2040/Smart_Home_RP_V1          sensores, actuadores, OLED y menú
-│   ├── Smart_Home_RP_V1.ino
-│   └── parametros.h                 todos los pines del kit
-└── App/smartHomeApp.apk             app para Android`,
-  defines: `// software/RP2040/Smart_Home_RP_V1/parametros.h
-#define TX_PIN 0                 // D1  UART con el ESP32
-#define RX_PIN 1                 // D0  UART con el ESP32
-#define PIN_LLUVIA 2             // D8
-#define PIN_BUZZER 9             // D4
-#define PIN_FLAMA 10             // D7
-#define RST_PIN 11               // D5  RFID RST
-#define SS_PIN 17                // D10 RFID SDA
-#define PIN_NEO_PIXEL 22         // A4
-#define PIN_BOTON_CAPACITIVO 23  // A5
-#define PIN_FOTORRESISTOR 26     // A0
-#define PIN_ENCODER_A 27         // A1
-#define PIN_ENCODER_B 28         // A2
-#define PIN_BOTON_ENCODER 29     // A3
-// PCA9685 (I2C): canal 0 servo, canales 1 y 2 puente H`,
-};

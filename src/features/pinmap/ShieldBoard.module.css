@@ -1,7 +1,9 @@
 .figure { margin: 0; display: grid; gap: 6px; min-inline-size: 0; }
 .fit { min-block-size: 0; grid-template-rows: auto minmax(0, 1fr) auto; }
 .fit .svg { min-inline-size: 0; max-inline-size: none; block-size: 100%; }
-.scale { justify-self: end; }
+.mapTools { display: flex; flex-wrap: wrap; gap: 6px; justify-content: space-between; align-items: center; }
+.qwiicReference { display: grid; gap: 10px; }
+.qwiicReference p { margin: 0; }
 .scroller { overflow-x: auto; overscroll-behavior-x: contain; border-radius: 8px; }
 .svg { display: block; inline-size: 100%; min-inline-size: 480px; max-inline-size: 700px; block-size: auto; margin-inline: auto; font-family: var(--font-body); }
 .caption { color: var(--muted); font-size: .8125rem; text-align: center; }
@@ -61,3 +63,16 @@
 .pill { fill: var(--surface); stroke-width: 3; }
 .pillText { fill: var(--ink); font-size: 15px; font-weight: 700; }
 .routeText { fill: var(--ink); font-size: 17px; font-weight: 700; }
+
+.qwiicPins {
+  display: flex; flex-wrap: wrap; gap: 6px;
+  list-style: none; margin: 0; padding: 0;
+}
+.qwiicPins li {
+  padding: 4px 8px; border-radius: 5px;
+  background: var(--pin-color); color: #fff; font-weight: 700;
+}
+.qwiicPins [data-pin="gnd"] { --pin-color: #1925a8; }
+.qwiicPins [data-pin="vcc"] { --pin-color: #b91c1c; }
+.qwiicPins [data-pin="sda"] { --pin-color: #ffab47; color: #251400; }
+.qwiicPins [data-pin="scl"] { --pin-color: #72dcff; color: #052935; }

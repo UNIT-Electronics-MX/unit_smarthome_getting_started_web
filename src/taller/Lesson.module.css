@@ -85,3 +85,7 @@
 .partArt { inline-size: 100%; block-size: auto; max-block-size: 180px; }
 .partName { margin: 14px 0 6px; font: 600 1.45rem/1.1 var(--font-head); }
 .where { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--warm-line); font-weight: 600; color: var(--navy); }
+
+.mountReferences { display: grid; gap: 8px; }
+.mountReferences figure { margin: 0; }
+.mountReferences figcaption { margin-block-start: 4px; color: var(--muted); font-size: .875rem; }

@@ -26,7 +26,9 @@
 .knob { fill: #5d6875; }
 .blade { fill: #7fb0ea; stroke: #3c6fae; stroke-width: .1; }
 .hubCap { fill: #e6edf6; stroke: #3c6fae; stroke-width: .1; }
-.qwiic { fill: none; stroke: #2563c9; stroke-width: .35; stroke-linecap: round; }
+.qwiic { fill: none; stroke-linecap: round; }
+.qwiic path:first-child { stroke: #fff; stroke-width: .68; }
+.qwiic path:last-child { stroke: #174bbd; stroke-width: .38; }
 
 .led { fill: #fff6c2; opacity: .95; mix-blend-mode: screen; animation: pulse 2.4s ease-in-out infinite; }
 .screen { fill: #5fd3ff; opacity: .18; animation: pulse 3s ease-in-out infinite; }

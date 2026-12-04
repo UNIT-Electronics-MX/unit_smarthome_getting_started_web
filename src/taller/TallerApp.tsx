@@ -3,11 +3,12 @@ import { DELICATE, REPO, SHOP, TROUBLE, WIKI, img, type ModuleId } from "@/conte
 import { loadManifest, type FirmwareManifest } from "@/features/flasher/manifest";
 import { SerialPanel } from "@/features/serial/SerialPanel";
 import { CadBrowser } from "@/features/cad/CadBrowser";
+import { MicroPythonPage } from "@/features/micropython/MicroPythonPage";
+import type { Platform } from "@/features/micropython/repl";
 import { FirmwareSources } from "@/features/source/SourceCode";
-import { CASA_ALL_STEPS, CASA_PART_NODES } from "@/content/casa";
 import { AssemblyStage } from "./AssemblyStage";
-import { Casa3D } from "./Casa3D";
 import { ConnectionStage } from "./ConnectionStage";
+import { DualMcuLabels } from "./DualMcuLabels";
 import { Lesson } from "./Lesson";
 import { PartView, isPartId } from "./PartView";
 import { BoardStage, PartsStage, ReferenceStage } from "./Stages";
@@ -15,7 +16,7 @@ import { PART_INFO, STEPS, stepIndex, type PartId, type Phase } from "./steps";
 import { StageTabs, Viewer3D } from "./Viewer3D";
 import s from "./Taller.module.css";
 
-type Extra = "serial" | "codigo" | "diagnostico" | "modelos";
+type Extra = "serial" | "micropython" | "codigo" | "diagnostico" | "modelos";
 type Route =
   | { kind: "step"; step: string; part?: PartId; usb?: boolean }
   | { kind: "extra"; page: Extra; item?: string };
@@ -33,7 +34,7 @@ function readRoute(): Route {
   }
   // Enlaces anteriores a la página de pruebas separada.
   if (head === "serial" && a?.startsWith("prueba-")) return { kind: "step", step: STEPS[stepIndex(a.slice(7))]!.id, usb: true };
-  if (head === "serial" || head === "codigo" || head === "diagnostico" || head === "modelos") return { kind: "extra", page: head, item: a };
+  if (head === "serial" || head === "micropython" || head === "codigo" || head === "diagnostico" || head === "modelos") return { kind: "extra", page: head, item: a };
   if (head === "fallas" || head === "cuidado") return { kind: "extra", page: "diagnostico" };
   if (head === "componentes" && isPartId(a)) return { kind: "step", step: PART_INFO[a].step, part: a };
   if (head === "armado" && a) return { kind: "step", step: STEPS[stepIndex(`armado-${a}`)]!.id };
@@ -49,6 +50,8 @@ export function TallerApp() {
   const [route, setRoute] = useState<Route>(readRoute);
   const [manifest, setManifest] = useState<FirmwareManifest | null>(null);
   const [assemblySelection, setAssemblySelection] = useState<{ step: string; module: ModuleId }>();
+  const [guideOpen, setGuideOpen] = useState(true);
+  const [programBoard, setProgramBoard] = useState<Platform>("rp2");
   const [wiring, setWiring] = useState<ModuleId>("rfid");
   const lessonRef = useRef<HTMLDivElement>(null);
   const lessonUsbRef = useRef<HTMLDivElement>(null);
@@ -66,22 +69,23 @@ export function TallerApp() {
   const index = stepIndex(stepId);
   const step = STEPS[index]!;
   const part = route.kind === "step" ? route.part : undefined;
+  const guideCollapsed = !part && !guideOpen;
+  const guideToggleLabel = guideCollapsed ? "Mostrar instrucciones" : "Ocultar instrucciones";
   const testable = index >= stepIndex("shield-3v3");
+  const testInPanel = step.stage.kind === "house" && !!step.assembly?.modules?.length;
+  const guidedTest = stepId === "shield-3v3" || stepId === "enciende";
   const usb = route.kind === "step" && route.usb === true && testable;
-  // Conserva la conexión USB al avanzar o retroceder en la guía.
-  const [usbOpened, setUsbOpened] = useState(false);
-  if (testable && !usbOpened) setUsbOpened(true);
 
   useEffect(() => {
     lessonRef.current?.scrollTo({ top: 0 });
-    if (usb) {
+    if (usb && guidedTest) {
       lessonUsbRef.current?.scrollIntoView({ block: "nearest" });
       return;
     }
     if (!window.matchMedia("(max-width: 979px)").matches) return;
     if (part) lessonRef.current?.closest("section")?.scrollIntoView({ block: "start" });
     else window.scrollTo({ top: 0 });
-  }, [stepId, part, usb]);
+  }, [stepId, part, usb, guidedTest]);
   useEffect(() => {
     // Solo desplaza la tira; scrollIntoView movería también la ventana en móvil.
     const strip = stripRef.current;
@@ -111,28 +115,32 @@ export function TallerApp() {
 
   const stage = step.stage;
   const moduleIds = step.assembly?.modules;
-  const selectedModule = assemblySelection?.step === stepId
-    ? assemblySelection.module
-    : moduleIds?.find((id) => id === "rfid");
+  const selectedModule = moduleIds?.find((id) => id === part)
+    ?? (assemblySelection?.step === stepId ? assemblySelection.module : moduleIds?.[0]);
   const selectAssemblyModule = (module: ModuleId) => setAssemblySelection({ step: stepId, module });
   const showReference = stage.kind === "reference" || stage.kind === "house";
   let stageView: ReactNode;
   switch (stage.kind) {
-    case "parts": stageView = (
-      <StageTabs key={stepId} tabs={[
-        { id: "banco", label: "Piezas", content: <PartsStage onPick={openPart} /> },
-        {
-          id: "casa", label: "Casa 3D",
-          hint: part ? `En azul, ${PART_INFO[part].name} en la casa terminada.` : "Así queda la casa terminada. Toca una pieza en «Piezas» para ubicarla aquí.",
-          content: <Casa3D assembled={CASA_ALL_STEPS} focus={part ? CASA_PART_NODES[part] ?? [] : []} label="Casa terminada en 3D" />,
-        },
-      ]} />
-    ); break;
+    case "parts": stageView = <PartsStage onPick={openPart} />; break;
     case "board": stageView = (
-      <StageTabs key={stepId} tabs={[
-        { id: "dualmcu", label: "DualMCU 3D", hint: "Gira la placa o abre «Botones y puertos» para ubicar USB C, BOOT y RP-RST.", content: <Viewer3D file="dualmcu.glb" label="DualMCU ONE en 3D" /> },
-        { id: "botones", label: "Botones y puertos", content: <BoardStage /> },
-      ]} />
+      <div className={s.programStage}>
+        <div className={s.boardReference}>
+          <StageTabs key={stepId} tabs={[
+            {
+              id: "dualmcu",
+              label: "DualMCU 3D",
+              hint: programBoard === "rp2"
+                ? "Conecta el USB-C. Mantén BOOT, pulsa y suelta RP-RST y luego suelta BOOT para instalar MicroPython."
+                : "Usa el mismo USB-C para programar el ESP32. FLASH y RST están debajo del módulo. El enlace con el RP2040 va por la UART interna de la placa.",
+              content: <Viewer3D file="dualmcu.glb" label={`DualMCU ONE con conexiones del ${programBoard === "rp2" ? "RP2040" : "ESP32"}`} orbit="-65deg 23deg auto">
+                <DualMcuLabels board={programBoard} />
+              </Viewer3D>,
+            },
+            { id: "botones", label: "Botones y puertos", content: <BoardStage board={programBoard} /> },
+          ]} />
+        </div>
+        <MicroPythonPage manifest={manifest} view="firmware" guide selectedBoard={programBoard} onBoardChange={setProgramBoard} />
+      </div>
     ); break;
     case "reference": stageView = step.id === "shield-3v3" ? (
       <StageTabs key={stepId} tabs={[
@@ -140,8 +148,8 @@ export function TallerApp() {
         { id: "diagrama", label: "Diagrama", content: <ReferenceStage images={stage.images} /> },
       ]} />
     ) : <ReferenceStage key={stepId} images={stage.images} />; break;
-    case "shield": stageView = <ConnectionStage selected={wiring} onSelect={setWiring} onPart={openPart} />; break;
-    case "house": stageView = <AssemblyStage key={stepId} stage={stage} title={step.title} focus={part} moduleIds={moduleIds} selected={selectedModule} onSelect={selectAssemblyModule} onPick={openPart} />; break;
+    case "shield": stageView = <ConnectionStage selected={wiring} onSelect={setWiring} onPart={openPart} manifest={manifest} connectionTarget={usbButtonTarget} />; break;
+    case "house": stageView = <AssemblyStage stepId={stepId} stage={stage} title={step.title} focus={part} moduleIds={moduleIds} selected={selectedModule} onSelect={selectAssemblyModule} onPick={openPart} testInPanel={testInPanel} openCode={testInPanel && usb} connectionTarget={usbButtonTarget} />; break;
   }
 
   return (
@@ -154,18 +162,28 @@ export function TallerApp() {
         </a>
         <nav className={s.nav} aria-label="Secciones">
           <a href={stepHash(stepId)} aria-current={route.kind === "step" ? "page" : undefined}>Guía</a>
-          <a href="#codigo" aria-current={route.kind === "extra" && route.page === "codigo" ? "page" : undefined}>Código</a>
+          <a href="#micropython" aria-current={route.kind === "extra" && route.page === "micropython" ? "page" : undefined}>MicroPython</a>
           <a href="#serial" aria-current={route.kind === "extra" && route.page === "serial" ? "page" : undefined}>Control de la casa</a>
           <a href="#diagnostico" aria-current={route.kind === "extra" && route.page === "diagnostico" ? "page" : undefined}>Diagnóstico</a>
           <a href="#modelos" aria-current={route.kind === "extra" && route.page === "modelos" ? "page" : undefined}>Modelos 3D</a>
-          <a href={WIKI} target="_blank" rel="noopener noreferrer">Documentación</a>
-          <a href={SHOP} target="_blank" rel="noopener noreferrer">Comprar kit</a>
+          <a className={s.navIcon} href={WIKI} target="_blank" rel="noopener noreferrer" aria-label="Documentación" title="Documentación">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M3 4h4v16H3zM7 4h4v16H7zM11 6l4-2 7 14-4 2z" />
+            </svg>
+          </a>
+          <a className={s.navIcon} href={SHOP} target="_blank" rel="noopener noreferrer" aria-label="Comprar kit" title="Comprar kit">
+            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M2 3h3l2.5 11h11l2.5-8H5.7" />
+              <circle cx="9" cy="19" r="1.5" />
+              <circle cx="18" cy="19" r="1.5" />
+            </svg>
+          </a>
         </nav>
       </header>
 
-      {route.kind === "extra" ? <ExtraPage page={route.page} item={route.item} back={stepHash(stepId)} /> : (
+      {route.kind === "extra" ? <ExtraPage page={route.page} item={route.item} back={stepHash(stepId)} manifest={manifest} /> : (
         <>
-          <main className={s.layout}>
+          <main className={s.layout} data-guide-collapsed={guideCollapsed || undefined}>
             <section className={`${s.card} ${s.bench}`} aria-label="Taller"
               data-stage={stage.kind} data-reference={showReference || undefined}>
               <header className={s.benchHead}>
@@ -176,12 +194,23 @@ export function TallerApp() {
                   <h2 className={s.cardTitle}>TALLER</h2>
                   <span className={s.benchSub}>Paso {index + 1} · {step.title}</span>
                 </div>
-                {testable && <div className={s.benchConnect} ref={setUsbButtonTarget} />}
+                <div className={s.benchActions}>
+                  {(testInPanel || guidedTest || stage.kind === "shield") && <div className={s.benchConnect} ref={setUsbButtonTarget} />}
+                  {!part && (
+                    <button type="button" className={s.guideToggle} aria-label={guideToggleLabel}
+                      title={guideToggleLabel} aria-expanded={!guideCollapsed} aria-controls="taller-guide"
+                      onClick={() => setGuideOpen((open) => !open)}>
+                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                        <path d="M4 6h16M4 12h16M4 18h16" />
+                      </svg>
+                    </button>
+                  )}
+                </div>
               </header>
-              <div className={`${s.stage} ${stage.kind === "parts" ? s.stageScroll : ""}`}>{stageView}</div>
+              <div className={`${s.stage} ${stage.kind === "parts" || stage.kind === "board" ? s.stageScroll : ""}`}>{stageView}</div>
             </section>
 
-            <section className={`${s.card} ${s.lesson}`} aria-labelledby={part ? "part-name" : "lesson-title"}>
+            <section id="taller-guide" className={`${s.card} ${s.lesson}`} hidden={guideCollapsed} aria-labelledby={part ? "part-name" : "lesson-title"}>
               {!part && (
                 <header className={s.lessonHead}>
                   <span className={s.badgeStep}>{String(index + 1).padStart(2, "0")}</span>
@@ -192,18 +221,18 @@ export function TallerApp() {
                 </header>
               )}
               <div className={s.lessonBody} ref={lessonRef} aria-live="polite">
-                {(testable || usbOpened) && (
-                  <div className={s.lessonUsb} ref={lessonUsbRef} hidden={!testable}>
+                {guidedTest && (
+                  <div className={s.lessonUsb} ref={lessonUsbRef}>
                     <h2 className={s.cardTitle}>{stepId === "enciende" ? "Demo completa" : "Pruebas USB del RP2040"}</h2>
                     <SerialPanel assembly={{
-                      modules: step.assembly?.modules ?? [], finish: stepId === "enciende",
-                      available: testable, connectionTarget: usbButtonTarget,
+                      modules: [], finish: stepId === "enciende",
+                      connectionTarget: usbButtonTarget,
                     }} />
                   </div>
                 )}
                 {part
                   ? <PartView id={part} currentStep={stepId} onBack={() => go(stepHash(stepId))} onGo={(id) => go(stepHash(id))} />
-                  : <Lesson step={step} manifest={manifest} onPart={openPart} onSelectModule={selectAssemblyModule} />}
+                  : <Lesson step={step} onPart={openPart} onSelectModule={selectAssemblyModule} />}
               </div>
               <footer className={s.lessonFoot}>
                 <button type="button" className={s.btnGhost} onClick={() => move(-1)} disabled={index === 0}>← Atrás</button>
@@ -232,17 +261,23 @@ export function TallerApp() {
   );
 }
 
-function ExtraPage({ page, item, back }: { page: Extra; item?: string; back: string }) {
+function ExtraPage({ page, item, back, manifest }: { page: Extra; item?: string; back: string; manifest: FirmwareManifest | null }) {
   if (page === "serial") {
     return <main className={`${s.card} ${s.monitor}`}><SerialPanel /></main>;
   }
   return (
     <main className={`${s.card} ${s.extra}`}>
       <a className={s.back} href={back}>← Volver a la guía</a>
+      {page === "micropython" && (
+        <>
+          <h1 className={s.lessonTitle}>Taller de MicroPython</h1>
+          <MicroPythonPage manifest={manifest} view={item === "firmware" ? "firmware" : "programas"} />
+        </>
+      )}
       {page === "codigo" && (
         <>
           <h1 className={s.lessonTitle}>Código del kit</h1>
-          <p className={s.extraLead}>Elige un programa para leerlo o descargarlo y ábrelo en Arduino IDE.</p>
+          <p className={s.extraLead}>Consulta y descarga los programas MicroPython del RP2040 y del ESP32.</p>
           <FirmwareSources />
           <p className={s.links}><a href={REPO}>Repositorio GitHub</a><a href={WIKI}>Wiki DevLab</a><a href={SHOP}>Ficha oficial del kit</a></p>
         </>

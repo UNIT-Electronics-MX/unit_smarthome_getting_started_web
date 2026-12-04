@@ -1,9 +1,9 @@
-/** Contrato de public/firmware/manifest.json, lo escribe tools/build-firmware.sh. */
+/** Contrato de public/firmware/manifest.json. `erase` borra toda la flash antes de escribir. */
 export interface EspPart { path: string; offset: number }
 export interface FirmwareManifest {
   version: string;
   built: string;
-  esp32: { chip: "ESP32"; parts: EspPart[] };
+  esp32: { chip: "ESP32"; parts: EspPart[]; erase: boolean };
   rp2040: { uf2: string };
 }
 
@@ -30,7 +30,7 @@ export function parseManifest(raw: unknown): FirmwareManifest {
   return {
     version: typeof r.version === "string" ? r.version : "sin versión",
     built: typeof r.built === "string" ? r.built : "",
-    esp32: { chip: "ESP32", parts },
+    esp32: { chip: "ESP32", parts, erase: esp.erase === true },
     rp2040: { uf2: rp.uf2 },
   };
 }

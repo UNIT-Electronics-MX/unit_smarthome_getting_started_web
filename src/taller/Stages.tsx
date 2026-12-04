@@ -1,3 +1,4 @@
+import type { Platform } from "@/features/micropython/repl";
 import { useId, useState, type ReactNode } from "react";
 import { img } from "@/content/kit";
 import { partPhoto } from "@/content/partImages";
@@ -39,12 +40,15 @@ const BOARD_MARKERS = [
   { label: "BOOT", x: 480, y: 99, textX: 525, textY: 115, side: "right", group: "rp" },
 ] as const;
 
-export function BoardStage() {
+export function BoardStage({ board }: { board?: Platform }) {
+  const markers = BOARD_MARKERS.filter(({ group, label }) =>
+    !board || label === "USB C" || group === (board === "rp2" ? "rp" : "esp"),
+  );
   return (
     <svg className={s.svg} viewBox="42 0 575 528" role="img"
-      aria-label="DualMCU ONE vista desde arriba. Arriba a la izquierda está el jack de 12 V. El USB C está arriba a la derecha, junto a RP-RST y BOOT. FLASH y RST están debajo del módulo metálico ESP32.">
+      aria-label={`DualMCU ONE vista desde arriba con ${markers.map(({ label }) => label).join(", ")} señalados.`}>
       <image href={img("componentes/dualmcu-top.webp")} x={145} y={28} width={360} height={489} />
-      {BOARD_MARKERS.map(({ label, x, y, textX, textY, side, group }) => {
+      {markers.map(({ label, x, y, textX, textY, side, group }) => {
         const edgeX = side === "left" ? 137 : 515;
         const line = side === "top"
           ? `M${x} ${y}V${textY + 7}`

@@ -176,9 +176,11 @@ function DecalArt({ decal, piece, lit, glowId, onPick, onHover }: {
       );
       break;
     }
-    case "qwiic":
-      art = <path d={`M${x} ${y}C${x + w * 0.4} ${y},${x + w * 0.6} ${y + h},${x + w} ${y + h}`} className={s.qwiic} />;
+    case "qwiic": {
+      const route = `M${x} ${y}C${x + w * 0.4} ${y},${x + w * 0.6} ${y + h},${x + w} ${y + h}`;
+      art = <g className={s.qwiic}><path d={route} /><path d={route} /></g>;
       break;
+    }
     case "slots": {
       const tabs = [[0.18, 0], [0.5, 0], [0.82, 0], [0.18, 1], [0.5, 1], [0.82, 1]] as const;
       art = <g className={s.slot}>{tabs.map(([fx, fy]) => <rect key={`${fx}${fy}`} x={x + w * fx - 0.5} y={y + h * fy - 0.15} width={1} height={0.3} />)}</g>;

@@ -1,0 +1,10 @@
+{
+  "version": "MicroPython 1.29.0",
+  "built": "2026-08-24",
+  "esp32": {
+    "chip": "ESP32",
+    "erase": true,
+    "parts": [{ "path": "ESP32_GENERIC-20260824-v1.29.0.bin", "offset": "0x1000" }]
+  },
+  "rp2040": { "uf2": "RPI_PICO-20260824-v1.29.0.uf2" }
+}

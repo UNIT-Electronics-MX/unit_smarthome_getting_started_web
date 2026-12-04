@@ -1,15 +1,12 @@
-import smartHomeSketch from "../../examples/SmartHome_RP2040/SmartHome_RP2040.ino?url";
 import { useRef } from "react";
-import { CHECKLIST_NOTE, FIRST_TEST, FIRMWARE, FUTURE_MODULES, DUALMCU_REPO, NEEDS, ORDER_TIP, RULES, SERVO, SERVO_CENTERING, SERVO_POWER_NOTE, SOLDERING_KITS, VALIDATE, type ModuleId } from "@/content/kit";
-import { EspFlasher } from "@/features/flasher/EspFlasher";
-import { firmwareUrl, type FirmwareManifest } from "@/features/flasher/manifest";
+import { CHECKLIST_NOTE, FIRST_TEST, FIRMWARE, FUTURE_MODULES, NEEDS, ORDER_TIP, RULES, SERVO, SERVO_CENTERING, SERVO_POWER_NOTE, SOLDERING_KITS, VALIDATE, img, type ModuleId } from "@/content/kit";
+import { ExpandableImage } from "@/ui/ExpandableImage";
 import { Checklist } from "@/features/checklist/Checklist";
 import { PART_INFO, STARTER_MOUNT, type PartId, type Step } from "./steps";
 import s from "./Lesson.module.css";
 
 interface Props {
   step: Step;
-  manifest: FirmwareManifest | null;
   onPart: (id: PartId) => void;
   onSelectModule: (id: ModuleId) => void;
 }
@@ -24,7 +21,7 @@ function Chips({ ids, onPart }: { ids: PartId[]; onPart: (id: PartId) => void })
   );
 }
 
-export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
+export function Lesson({ step, onPart, onSelectModule }: Props) {
   const wiringHeading = useRef<HTMLHeadingElement>(null);
 
   switch (step.id) {
@@ -49,28 +46,8 @@ export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
           <p className={s.note}>Carga el firmware con el shield desmontado. El <a href="#paso/shield-3v3">paso 3</a> muestra cómo adaptarlo a 3.3 V antes de montarlo.</p>
           <p className={s.lead}>{FIRMWARE.intro}</p>
           <p className={s.note}>{FIRMWARE.buttons}</p>
-          <div className={`${s.box} ${s.boxEsp}`}>
-            <span className={s.tag}>ESP32 · referencia del kit original</span>
-            <p>El firmware del ESP32 corresponde al kit original. El sketch RP2040 del taller funciona de forma local y queda pendiente la integración con la app.</p>
-            <EspFlasher manifest={manifest} />
-          </div>
-          <div className={`${s.box} ${s.boxRp}`}>
-            <span className={s.tag}>RP2040 · sensores, pantalla y servo</span>
-            <ol className={s.steps}>{FIRMWARE.rp2040.steps.map((item) => <li key={item}>{item}</li>)}</ol>
-            {manifest
-              ? <a className={s.primary} href={firmwareUrl(manifest.rp2040.uf2)} download>Descargar firmware RP2040</a>
-              : <p className={s.warn}>El archivo .uf2 todavía no está publicado. Usa la opción de Arduino IDE.</p>}
-          </div>
+          <p className={s.note}>En <strong>Cargar programa</strong>, usa <strong>RP2040 → Casa completa</strong>. Para Wi-Fi, selecciona <strong>ESP32 → Control por Wi-Fi</strong> y configura tu red antes de guardar.</p>
           <p className={s.check}>{FIRMWARE.check}</p>
-          <details className={s.details}>
-            <summary>{FIRMWARE.ide.title}</summary>
-            <p><a href={smartHomeSketch} download="SmartHome_RP2040.ino">Descargar SmartHome_RP2040.ino</a></p>
-            <p>{FIRMWARE.ide.boards} <a href={DUALMCU_REPO}>README de la DualMCU ONE</a>.</p>
-            <h4 className={s.h4}>Librerías RP2040</h4>
-            <p className={s.mono}>{FIRMWARE.ide.libsRp.join(" · ")}</p>
-            <ol className={s.steps}>{FIRMWARE.ide.steps.map((item) => <li key={item}>{item}</li>)}</ol>
-            <a href="#codigo">Ver el código del kit</a>
-          </details>
         </>
       );
 
@@ -98,10 +75,9 @@ export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
           <p className={s.note}>Con el puente, la fila V (pines rojos) y la bornera 5V del Shield quedan en 3.3 V. No conectes una fuente de 5 V a esa bornera; los periféricos que necesiten 5 V van con alimentación separada.</p>
           <Chips ids={["shield", "dualmcu"]} onPart={onPart} />
           <h3 className={s.h}>Carga las pruebas de armado en el RP2040</h3>
-          <p>Si todavía no lo cargaste, guarda <code>SmartHome_RP2040.ino</code> en una carpeta llamada <code>SmartHome_RP2040</code>. Ábrelo en Arduino IDE, selecciona <strong>UNIT DualMCU RP2040</strong> y cárgalo por USB. Si te faltan bibliotecas, consulta el <a href="#paso/programa">paso de programación</a>. Cierra el monitor serie antes de conectar la web.</p>
-          <a className={s.primary} href={smartHomeSketch} download="SmartHome_RP2040.ino">Descargar SmartHome_RP2040.ino</a>
+          <p>Si ya copiaste <strong>Casa completa</strong> desde <a href="#micropython/programas">MicroPython</a>, las pruebas están incluidas y puedes conectar el panel.</p>
           <p><a href="#paso/shield-3v3/usb">Comprobar la conexión USB del RP2040</a></p>
-          <p className={s.note}>El mismo sketch sirve durante el armado y después. Activa las pruebas al conectar el RP2040 en el panel de este paso, antes de instalar los módulos. Desconecta el USB y el eliminador para cada cambio de cableado. Vuelve a conectar el USB para probar. Deja el motor DC y el puente H desconectados durante estas pruebas.</p>
+          <p className={s.note}>El mismo programa sirve durante el armado y después. Activa las pruebas al conectar el RP2040 en el panel de este paso, antes de instalar los módulos. Desconecta el USB y el eliminador para cada cambio de cableado. Vuelve a conectar el USB para probar. Deja el motor DC y el puente H desconectados durante estas pruebas.</p>
         </>
       );
 
@@ -115,11 +91,18 @@ export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
             {[...STARTER_MOUNT.wall.instructions, ...STARTER_MOUNT.wall.connections!].map((item) => <li key={item}>{item}</li>)}
           </ol>
           <p className={s.note}>{STARTER_MOUNT.wall.hardware}</p>
+          <h4 className={s.h4}>Placa de expansión</h4>
+          <div className={s.mountReferences}>
+            <figure>
+              <ExpandableImage src={img("armado/8-4.webp")} title="Sensor Shield V5 montado sobre la DualMCU ONE" />
+              <figcaption>Sensor Shield V5 sobre la DualMCU ONE</figcaption>
+            </figure>
+          </div>
           <h3 className={s.h}>Centra el servo en CH0</h3>
           <p className={s.note}>{SERVO_POWER_NOTE}</p>
           <ol className={s.numbered}>
             <li>{SERVO_CENTERING[0]}</li>
-            <li>Abre <a href="#paso/armado-8/usb">Probar PCA9685 y servo por USB</a>. Con el brazo desmontado, prueba <strong>Abrir puerta</strong> y termina con <strong>Cerrar y centrar servo</strong>.</li>
+            <li>Pulsa <strong>Conectar RP2040 por USB</strong> arriba del mapa. En <strong>Prueba USB</strong> verás la consola y el botón <strong>Ejecutar prueba</strong>. Verifica VCC y V+ con un multímetro. En <strong>PCA9685</strong>, ejecuta <code>i2c.py</code> y verifica que aparezca la dirección <code>0x40</code>. Con el brazo desmontado, elige <strong>Servo SG90</strong> y ejecuta <code>puerta.py</code>. El programa termina en la posición cerrada.</li>
             <li>Desconecta el USB, el eliminador y cualquier fuente del servo. Conserva la posición del eje para montar el brazo con la puerta cerrada.</li>
           </ol>
           <p className={s.warn}>{SERVO.fail}</p>
@@ -136,7 +119,7 @@ export function Lesson({ step, manifest, onPart, onSelectModule }: Props) {
       return (
         <>
           <p className={s.lead}>Deja la planta alta y el panel trasero B abiertos y mantén todo desenchufado mientras revisas los cables.</p>
-          <p className={s.lead}>Elige un módulo en el taller o toca una fila del Shield. El panel del módulo muestra a dónde va cada cable.</p>
+          <p className={s.lead}>Elige un módulo o toca una fila del Shield para abrir su programa junto al mapa. Usa Cableado para revisar cada pin. Conecta por USB cuando hayas terminado de cablear.</p>
           <p className={s.note}>{CHECKLIST_NOTE}</p>
           <Checklist readyText="Conexiones revisadas. Ya puedes cerrar la casa." />
           <p className={s.note}>D0 y D1 quedan libres (enlace ESP32 ↔ RP2040). D2 y D3 son del bus I2C. <a href="#diagnostico">Conexiones delicadas</a></p>

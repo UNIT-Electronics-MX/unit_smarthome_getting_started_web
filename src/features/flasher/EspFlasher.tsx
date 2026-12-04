@@ -1,34 +1,44 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { SerialPortLike, Transport } from "@/vendor/esptool-js/bundle.js";
 import { firmwareUrl, type FirmwareManifest } from "./manifest";
 import { FIRMWARE } from "@/content/kit";
+import { pendingPercent, TransferProgress } from "./TransferProgress";
 import s from "./Flasher.module.css";
 
 type SerialNavigator = Navigator & { serial?: { requestPort(): Promise<SerialPortLike> } };
 type Phase = "idle" | "working" | "done" | "error";
 
-export function EspFlasher({ manifest }: { manifest: FirmwareManifest | null }) {
+export function EspFlasher({ manifest, disabled = false, onBusyChange }: { manifest: FirmwareManifest | null; disabled?: boolean; onBusyChange?: (busy: boolean) => void }) {
   const [phase, setPhase] = useState<Phase>("idle");
   const [progress, setProgress] = useState(0);
   const [log, setLog] = useState<string[]>([]);
-  const logRef = useRef<string[]>([]);
+  const logRef = useRef<HTMLPreElement>(null);
+  const [status, setStatus] = useState("");
+  useEffect(() => {
+    const element = logRef.current;
+    if (element) element.scrollTop = element.scrollHeight;
+  }, [log]);
   const supported = typeof navigator !== "undefined" && "serial" in navigator;
 
-  const push = (line: string) => {
-    logRef.current = [...logRef.current.slice(-80), line];
-    setLog(logRef.current);
-  };
+  const push = (line: string) => setLog((previous) => [...previous.slice(-80), line]);
+
+  function report(message: string) {
+    setStatus(message);
+    push(message);
+  }
 
   async function flash() {
-    if (!manifest) return;
+    if (!manifest || disabled || phase === "working") return;
     const serial = (navigator as SerialNavigator).serial;
     if (!serial) return;
     let transport: Transport | undefined;
-    logRef.current = []; setLog([]); setProgress(0); setPhase("working");
+    setLog([]); setProgress(0); setPhase("working");
+    setStatus("Selecciona el puerto del ESP32.");
+    onBusyChange?.(true);
     try {
       // requestPort debe ir primero, dentro del clic del usuario.
       const port = await serial.requestPort();
-      push("Descargando firmware...");
+      report("Descargando firmware…");
       const fileArray = await Promise.all(manifest.esp32.parts.map(async (p) => {
         const res = await fetch(firmwareUrl(p.path));
         if (!res.ok) throw new Error(`No se pudo descargar ${p.path}`);
@@ -40,24 +50,39 @@ export function EspFlasher({ manifest }: { manifest: FirmwareManifest | null }) 
         transport, baudrate: 460800,
         terminal: { clean: () => {}, write: (d) => push(d), writeLine: (d) => push(d) },
       });
-      push("Conectando con el ESP32...");
+      report("Conectando con el ESP32…");
       await loader.main("default_reset");
       const chip = loader.chip?.CHIP_NAME;
       if (chip !== "ESP32") throw new Error(`Se detectó ${chip ?? "otro chip"}. Revisa que el USB sea el del ESP32.`);
+      if (manifest.esp32.erase) {
+        report("Borrando la memoria…");
+        await loader.eraseFlash();
+      }
       const total = fileArray.reduce((n, f) => n + f.data.byteLength, 0);
       const before = fileArray.map((_, i) => fileArray.slice(0, i).reduce((n, f) => n + f.data.byteLength, 0));
+      report("Grabando firmware…");
       await loader.writeFlash({
         fileArray, flashMode: "keep", flashFreq: "keep", flashSize: "keep", eraseAll: false, compress: true,
-        reportProgress(i, written) { setProgress(Math.round(((before[i] ?? 0) + written) / total * 100)); },
+        reportProgress(i, written, partTotal) {
+          const part = fileArray[i];
+          if (!part || partTotal <= 0) return;
+          // esptool reports bytes of the compressed part when compression is enabled.
+          const fraction = Math.max(0, Math.min(1, written / partTotal));
+          const next = pendingPercent(before[i]! + fraction * part.data.byteLength, total);
+          setProgress((previous) => Math.max(previous, next));
+        },
       });
+      report("Reiniciando el ESP32…");
       await loader.after("hard_reset");
-      push("Listo. El ESP32 se reinició con el programa nuevo.");
+      setProgress(100);
+      report("Firmware instalado. El ESP32 se reinició.");
       setPhase("done");
     } catch (e) {
-      push(e instanceof Error ? e.message : String(e));
+      report(e instanceof Error ? e.message : String(e));
       setPhase("error");
     } finally {
       await transport?.disconnect().catch(() => {});
+      onBusyChange?.(false);
     }
   }
 
@@ -65,20 +90,20 @@ export function EspFlasher({ manifest }: { manifest: FirmwareManifest | null }) 
     return <p className={s.warn}>Tu navegador no tiene Web Serial. Abre esta página en Chrome o Edge de escritorio.</p>;
   }
   if (!manifest) {
-    return <p className={s.warn}>El firmware listo para cargar aún no está publicado en este sitio. Mientras tanto usa la opción de Arduino IDE de abajo.</p>;
+    return <p className={s.warn}>El firmware listo para cargar aún no está publicado en este sitio.</p>;
   }
   return (
     <div className={s.flasher}>
-      <button className={s.primary} onClick={flash} disabled={phase === "working"}>
-        {phase === "working" ? `Cargando... ${progress}%` : phase === "done" ? "Cargar otra vez" : "Conectar y cargar ESP32"}
+      <button className={s.primary} onClick={flash} disabled={disabled || phase === "working"}>
+        {phase === "working" ? "Instalando MicroPython…" : phase === "done" ? "Cargar otra vez" : "Conectar y cargar ESP32"}
       </button>
-      <p className={s.meta}>Firmware {manifest.version}{manifest.built ? ` · ${manifest.built}` : ""}</p>
+      {manifest.esp32.erase && <p className={s.hint}>Se borra todo lo guardado en el ESP32, incluida la red Wi-Fi.</p>}
+      <p className={s.meta}>{manifest.version}{manifest.built ? ` · ${manifest.built}` : ""}</p>
       {phase !== "idle" && (
         <>
-          <div className={s.bar} role="progressbar" aria-valuenow={progress} aria-valuemin={0} aria-valuemax={100}>
-            <span style={{ inlineSize: `${progress}%` }} />
-          </div>
-          <pre className={s.log} aria-live="polite">{log.join("\n")}</pre>
+          <p className={s.meta} role="status">{status}</p>
+          <TransferProgress label="Instalación en el ESP32" percent={progress} />
+          <pre ref={logRef} className={s.log} aria-label="Registro de instalación">{log.join("\n")}</pre>
         </>
       )}
       <p className={s.hint}>{FIRMWARE.esp32.hold}</p>
