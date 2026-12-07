@@ -1,5 +1,4 @@
-import { useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import s from "./SerialPanel.module.css";
 import { AccessPanel, type Card, type AccessAttempt, type DoorMovement } from "./AccessPanel";
 import { DeviceIcon } from "./DeviceIcon";
@@ -7,12 +6,15 @@ import { EnvironmentCharts, type EnvironmentSample } from "./EnvironmentCharts";
 import { HouseView, type LampColors } from "./HouseView";
 import type { SerialNavigator, UsbPort } from "./usbPort";
 import { releasePort } from "@/features/micropython/connection";
+import { LIBRARIES, PROGRAMS } from "@/features/micropython/programs";
 import { wifiPort } from "./wirelessPort";
 import { AssemblyTests } from "./AssemblyTests";
 import type { ModuleId } from "@/content/kit";
 
 type Transport = "Web Serial" | "Wi-Fi";
 const UART_WAIT_NOTICE = "El ESP32 está conectado, pero el RP2040 aún no responde por UART. Comprueba que tenga SmartHome_RP2040 cargado.";
+const ASSEMBLY_WAIT_NOTICE = "El puerto USB está abierto, pero Casa completa no responde. Pulsa y suelta RP-RST sin presionar BOOT. Si el USB se desconecta, vuelve a conectarlo. Después comprueba el modo de armado de nuevo.";
+const WIFI_PROGRAMS = PROGRAMS.filter(({ file }) => file === "main.py");
 type Session = {
   closing: boolean;
   rebooting?: boolean;
@@ -20,6 +22,8 @@ type Session = {
   replyReceived?: boolean;
   assemblyReady?: boolean;
   assemblyModeCheck?: boolean;
+  assemblyProbeTimer?: number;
+  assemblyFinishTimer?: number;
   openFullDemo?: boolean;
   helpRequest?: number;
   helpTimeout?: number;
@@ -104,7 +108,10 @@ function stop(session: Session) {
   void session.reader?.cancel().catch(() => {});
 }
 
-export function SerialPanel({ assembly }: { assembly?: { modules: readonly ModuleId[]; finish: boolean; available?: boolean; connectionTarget: HTMLElement | null } } = {}) {
+export function SerialPanel({ assembly, toolbarAction }: {
+  assembly?: { modules: readonly ModuleId[]; finish: boolean; available?: boolean };
+  toolbarAction?: ReactNode;
+} = {}) {
   const { serial } = navigator as SerialNavigator;
   const sessionRef = useRef<Session | null>(null);
   const logRef = useRef<HTMLPreElement>(null);
@@ -120,6 +127,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
   const [firmwareInfo, setFirmwareInfo] = useState("");
   const [assemblyReadings, setAssemblyReadings] = useState<Record<string, unknown>>();
   const [assemblyMode, setAssemblyMode] = useState<boolean>();
+  const [finishingAssembly, setFinishingAssembly] = useState(false);
   const [lines, setLines] = useState<string[]>([]);
   const [sensors, setSensors] = useState<Record<string, unknown>>({});
   const [history, setHistory] = useState<EnvironmentSample[]>([]);
@@ -186,11 +194,35 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     }
     if (!message) return;
     const activeSession = sessionRef.current;
+    if (message.event === "response" && message.cmd === "assembly.finish" && activeSession && !activeSession.wireless) {
+      activeSession.replyReceived = true;
+      window.clearTimeout(activeSession.assemblyFinishTimer);
+      activeSession.assemblyFinishTimer = undefined;
+      setFinishingAssembly(false);
+      if (message.ok !== true) {
+        setNotice(`El RP2040 rechazó la salida del modo de armado (${String(message.error)}).`);
+      } else {
+        const rebooting = object(message.data)?.rebooting !== false;
+        setAssemblyMode(false);
+        if (assembly || rebooting) {
+          activeSession.rebooting = rebooting;
+          activeSession.openFullDemo = Boolean(assembly);
+          if (!assembly) setNotice("Modo domótica activado. Espera a que el RP2040 reinicie y vuelve a conectarlo por USB.");
+          stop(activeSession);
+        } else {
+          setNotice("Modo domótica activo.");
+          void send({ cmd: "status.get" }, false);
+          void send({ cmd: "serial.help" }, false, "help");
+        }
+      }
+      return;
+    }
     if (assembly && message.event === "response") {
       if (activeSession) activeSession.replyReceived = true;
       if (message.cmd === "assembly.mode") {
+        if (!activeSession?.assemblyModeCheck) return;
         const mode = object(message.data)?.active;
-        if (message.ok === true && typeof mode === "boolean") setAssemblyMode(mode);
+        if (message.ok === true && typeof mode === "boolean") confirmAssemblyMode(activeSession, mode);
         else if (message.error === "unknown_cmd" || message.error === "assembly_mode") {
           void send({ cmd: "assembly.get" }, false);
         }
@@ -203,23 +235,20 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
             ? "El RP2040 no pudo guardar el modo de pruebas."
             : "Copia Casa completa desde MicroPython y vuelve a conectar el RP2040.");
         }
-      } else if (message.cmd === "assembly.finish" && message.ok === true && activeSession) {
-        activeSession.rebooting = object(message.data)?.rebooting !== false;
-        activeSession.openFullDemo = true;
-        stop(activeSession);
       } else if (message.cmd === "assembly.get") {
         if (activeSession?.assemblyModeCheck) {
-          if (message.ok === true) setAssemblyMode(true);
+          if (message.ok === true) confirmAssemblyMode(activeSession, true);
           else if (message.error === "unknown_cmd") void send({ cmd: "status.get" }, false);
           return;
         }
+        if (assembly.finish) return;
         if (message.ok === true) {
           setAssemblyReadings(object(message.data));
         } else {
           setNotice("El RP2040 no pudo leer los componentes. Desconecta y vuelve a conectar el panel de pruebas.");
         }
-      } else if (message.cmd === "status.get" && activeSession?.assemblyModeCheck && message.ok === true) {
-        setAssemblyMode(false);
+      } else if (message.cmd === "status.get" && assembly.finish) {
+        if (activeSession?.assemblyModeCheck && message.ok === true) confirmAssemblyMode(activeSession, false);
       } else {
         setNotice(message.ok === true ? "Prueba enviada al RP2040." : `El RP2040 no pudo iniciar la prueba (${String(message.error)}).`);
       }
@@ -260,12 +289,15 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       if (message.ok === false) {
         const error = message.error;
         if (error === "unknown_cmd" && (quietUnsupported || !requested)) return;
+        if (error === "assembly_mode") {
+          setAssemblyMode(true);
+          return;
+        }
         const rejectedCommand = typeof message.cmd === "string" ? message.cmd : undefined;
         const errors: Record<string, string> = {
           unknown_cmd: rejectedCommand
             ? `El RP2040 no reconoce el comando ${rejectedCommand}. Consulta «Ayuda del RP2040» en Serie.`
             : "El RP2040 no reconoce el comando. Consulta el registro en Serie.",
-          assembly_mode: "El RP2040 sigue en modo de armado. Abre Enciende y prueba para terminar las pruebas.",
           card_editor_busy: "Cierra la edición de tarjetas en la pantalla OLED y vuelve a intentarlo.",
           fan_editor_busy: "Sal del ajuste de velocidad del ventilador en la OLED y vuelve a intentarlo.",
           boot_halted: "El firmware se detuvo al arrancar. El comando de reinicio sigue disponible.",
@@ -318,6 +350,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     }
     const data = object(message.data);
     if (message.ok === true && message.cmd === "status.get") {
+      setAssemblyMode(false);
       if (typeof data?.firmware === "string" && typeof data.protocol === "number") {
         setFirmwareInfo(`${data.firmware} · protocolo ${data.protocol}`);
       }
@@ -370,6 +403,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     setTransport(method);
     setPhase("opening");
     setNotice("");
+    setAssemblyMode(undefined);
     let port: UsbPort | undefined;
     let opened = false;
     let replyTimeout: number | undefined;
@@ -411,7 +445,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
         assemblyPoll = window.setInterval(() => {
           if (session.assemblyReady) void send({ cmd: "assembly.get" }, false);
         }, 500);
-        replyTimeout = window.setTimeout(() => {
+        if (!assembly.finish) replyTimeout = window.setTimeout(() => {
           if (!session.closing && !session.replyReceived) setNotice("Selecciona el puerto USB del RP2040 y comprueba que esté ejecutando Casa completa.");
         }, 3500);
       } else {
@@ -465,6 +499,8 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       window.clearTimeout(session.helpTimeout);
       window.clearInterval(assemblyPoll);
       window.clearTimeout(session.fanRequest?.timeout);
+      window.clearTimeout(session.assemblyProbeTimer);
+      window.clearTimeout(session.assemblyFinishTimer);
       session.closing = true;
       if (sessionRef.current === session) setPhase("closing");
       await session.reader?.cancel().catch(() => {});
@@ -480,6 +516,7 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
       if (sessionRef.current === session) {
         sessionRef.current = null;
         setAssemblyReadings(undefined);
+        setFinishingAssembly(false);
         setPhase("idle");
         if (session.openFullDemo) window.location.hash = "serial";
       }
@@ -546,15 +583,67 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     setPhase("closing");
   }
 
+  function confirmAssemblyMode(session: Session, active: boolean) {
+    session.assemblyModeCheck = false;
+    window.clearTimeout(session.assemblyProbeTimer);
+    setAssemblyMode(active);
+    setNotice("");
+  }
+
+  function checkAssemblyMode() {
+    const session = sessionRef.current;
+    if (!session || session.closing) return;
+    window.clearTimeout(session.assemblyProbeTimer);
+    session.assemblyModeCheck = true;
+    setAssemblyMode(undefined);
+    setNotice("");
+    let attempts = 0;
+    const probe = () => {
+      if (sessionRef.current !== session || session.closing || !session.assemblyModeCheck) return;
+      if (attempts === 4) {
+        setNotice(ASSEMBLY_WAIT_NOTICE);
+        return;
+      }
+      attempts++;
+      session.assemblyProbeTimer = window.setTimeout(probe, 1100);
+      void send({ cmd: "assembly.mode" }, false);
+    };
+    probe();
+  }
+
+  function finishAssembly() {
+    const session = sessionRef.current;
+    if (!session || session.closing || session.wireless || assemblyMode === undefined || session.assemblyFinishTimer !== undefined) return;
+    if (!assemblyMode) {
+      session.openFullDemo = true;
+      disconnect();
+      return;
+    }
+    setFinishingAssembly(true);
+    session.assemblyFinishTimer = window.setTimeout(() => {
+      session.assemblyFinishTimer = undefined;
+      setFinishingAssembly(false);
+      if (assembly) setAssemblyMode(undefined);
+      setNotice(assembly
+        ? "El RP2040 no confirmó el fin de las pruebas. Vuelve a comprobar el modo de armado antes de intentarlo de nuevo."
+        : "El RP2040 no confirmó el cambio de modo. Si se reinició, vuelve a conectarlo por USB.");
+    }, 4400);
+    void send({ cmd: "assembly.finish" });
+  }
+
   const assemblyFinish = assembly?.available === false ? undefined : assembly?.finish;
   useEffect(() => {
     const session = sessionRef.current;
     if (!connected || !session || session.closing) return;
     session.assemblyReady = false;
     if (assemblyFinish === undefined) return;
-    session.assemblyModeCheck = assemblyFinish;
-    setAssemblyMode(undefined);
-    void send({ cmd: assemblyFinish ? "assembly.mode" : "assembly.start" }, false);
+    if (assemblyFinish) checkAssemblyMode();
+    else {
+      window.clearTimeout(session.assemblyProbeTimer);
+      session.assemblyModeCheck = false;
+      setAssemblyMode(undefined);
+      void send({ cmd: "assembly.start" }, false);
+    }
   }, [connected, assemblyFinish]);
 
   function applyColor(value: number) {
@@ -566,26 +655,31 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     <div className={`${s.panel} ${s.assembly}`}>
       <div className={s.controls}>
         <div className={s.toolbar}>
-          <span className={s.status} data-phase={phase} role="status">{connected ? "RP2040 · Web Serial" : phase === "idle" ? "Desconectado" : "Cambiando conexión…"}</span>
-          {assembly.connectionTarget && createPortal(connected
+          <span className={s.status} data-phase={phase} role="status">{connected
+            ? assembly.finish && assemblyMode === undefined ? "Puerto USB abierto" : "RP2040 · Web Serial"
+            : phase === "idle" ? "Desconectado" : "Cambiando conexión…"}</span>
+          {connected
             ? <button type="button" onClick={disconnect}>Desconectar USB</button>
             : <button type="button" className={s.primary} disabled={!serial || phase !== "idle"} onClick={() => {
                 if (serial) void connect("Web Serial", () => serial.requestPort());
-              }}>Conectar RP2040 por USB</button>, assembly.connectionTarget)}
+              }}>Conectar RP2040 por USB</button>}
         </div>
-        <p><strong>Antes de cambiar cables, desconecta el USB, el eliminador y cualquier fuente externa.</strong> Para probar, vuelve a conectar el USB de datos del RP2040. Deja el motor DC y su puente H desconectados.</p>
         {assembly.finish && <div className={s.actions}>
-          {connected && assemblyMode !== undefined && <span role="status">{assemblyMode ? "Modo de armado activo" : "Demo completa lista"}</span>}
-          <button type="button" className={s.primary} disabled={!connected || assemblyMode === undefined} onClick={() => {
-            if (assemblyMode) {
-              void send({ cmd: "assembly.finish" });
-            } else if (sessionRef.current) {
-              sessionRef.current.openFullDemo = true;
-              disconnect();
-            }
-          }}>{assemblyMode === false ? "Abrir Control de la casa" : "Terminar pruebas y abrir Control de la casa"}</button>
+          {connected && <span role="status">{assemblyMode === undefined
+            ? notice ? "Modo de armado sin confirmar" : "Comprobando el modo de armado…"
+            : assemblyMode ? "Modo de armado activo" : "Demo completa lista"}</span>}
+          {connected && assemblyMode === undefined && (
+            <button type="button" onClick={checkAssemblyMode}>Volver a comprobar</button>
+          )}
+          <button type="button" className={s.primary} disabled={!connected || assemblyMode === undefined || finishingAssembly} onClick={finishAssembly}>
+            {finishingAssembly ? "Terminando pruebas…" : assemblyMode === false ? "Abrir Control de la casa" : "Terminar pruebas y abrir Control de la casa"}
+          </button>
         </div>}
         {(notice || !serial) && <p className={s.feedback} role="status">{notice || "Abre la página en Chrome o Edge por HTTPS o localhost para usar Web Serial."}</p>}
+        {assembly.finish && connected && assemblyMode === undefined && notice && (
+          <p className={s.feedback}>Si falta el programa, abre <a href="#micropython/programas">Programas y consola</a>, selecciona <strong>RP2040 → Casa completa</strong> y pulsa <strong>Guardar y arrancar</strong>.</p>
+        )}
+        <p><strong>Antes de cambiar cables, desconecta el USB, el eliminador y cualquier fuente externa.</strong> Para probar, vuelve a conectar el USB de datos del RP2040. Deja el motor DC y su puente H desconectados.</p>
       </div>
       {!assembly.finish && (connected || assembly.modules.length > 0) && <div className={s.viewport}><AssemblyTests modules={assembly.modules} data={connected ? assemblyReadings : undefined} send={(command) => void send(command)} /></div>}
     </div>
@@ -603,30 +697,76 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
               closing: "Desconectando…",
             }[phase]}</span>
             {connected && <button type="button" onClick={disconnect}>Desconectar</button>}
+            {toolbarAction}
           </div>
         </div>
         {phase === "idle" && (
           <div className={s.connectionOptions}>
             <section className={s.connectionOption} aria-labelledby="rp2040-connection">
               <h2 id="rp2040-connection">RP2040 · USB</h2>
-              <p>Conecta el cable USB de datos al RP2040.</p>
+              <p>Conecta el cable USB de datos al RP2040 con el programa <strong>Casa completa</strong> en ejecución. Si aún falta cargarlo, abre <a href="#paso/programa">Cargar el programa</a>.</p>
               <button className={s.primary} type="button" disabled={!serial} onClick={() => {
                 if (serial) void connect("Web Serial", () => serial.requestPort());
-              }}>Conectar por Web Serial</button>
+              }}>Conectar RP2040 por USB</button>
               {!serial && <p className={s.feedback}>Abre la página en Chrome o Edge por HTTPS o localhost para usar Web Serial.</p>}
             </section>
-            <section className={s.connectionOption} aria-labelledby="esp32-connection">
-              <h2 id="esp32-connection">ESP32 · Wi-Fi</h2>
-              <p>Configura la red en el programa Control por Wi-Fi e introduce la IP que muestra el ESP32.</p>
-              <form className={s.actions} onSubmit={(event) => {
-                event.preventDefault();
-                void connect("Wi-Fi", async () => wifiPort(address.trim()));
-              }}>
-                <input aria-label="Dirección IP del ESP32" placeholder="Dirección IP del ESP32" value={address} required
-                  onChange={(event) => setAddress(event.target.value)} />
-                <button type="submit">Conectar ESP32</button>
-              </form>
-            </section>
+            <details className={s.connectionOption}>
+              <summary>Wi-Fi con ESP32 (opcional)</summary>
+              <div className={s.wifiSetup}>
+                <p>El RP2040 controla la casa. El ESP32 lo comunica con el navegador por Wi-Fi usando la UART interna de la DualMCU ONE.</p>
+                <ol className={s.wifiPrograms}>
+                  {WIFI_PROGRAMS.map((program) => {
+                    const rp2040 = program.board === "rp2";
+                    const board = rp2040 ? "RP2040" : "ESP32";
+                    return (
+                      <li key={program.id}>
+                        <strong>{board} · {program.title}</strong>
+                        <p>{rp2040
+                          ? "Conecta el RP2040 por USB y pulsa Guardar y arrancar. El taller copia también las bibliotecas."
+                          : "En Configurar Wi-Fi, introduce tu red de 2,4 GHz y aplica los datos al código. Después conecta el ESP32 por USB y pulsa Guardar y arrancar."}</p>
+                        <a href={rp2040 ? "#codigo/rp2040" : "#codigo/esp32"}>Cargar programa del {board}</a>
+                        <details>
+                          <summary>Archivos para carga manual</summary>
+                          <div className={s.actions}>
+                            <a href={`data:text/x-python;charset=utf-8,${encodeURIComponent(program.code)}`} download={program.file}>
+                              Descargar main.py del {board}
+                            </a>
+                            {rp2040 && LIBRARIES.map(({ file, code }) => (
+                              <a key={file} href={`data:text/x-python;charset=utf-8,${encodeURIComponent(code)}`} download={file}>{file}</a>
+                            ))}
+                          </div>
+                        </details>
+                      </li>
+                    );
+                  })}
+                  <li>
+                    <strong>Conecta desde la red local</strong>
+                    <p>Desde una computadora en la misma red, escribe la IP que aparece en la OLED o la dirección WebSocket que imprime el ESP32. Si la OLED aún indica modo de armado, activa el modo domótica por USB primero.</p>
+                  </li>
+                </ol>
+                <form className={s.actions} onSubmit={(event) => {
+                  event.preventDefault();
+                  void connect("Wi-Fi", async () => wifiPort(address.trim()));
+                }}>
+                  <input aria-label="Dirección IP o WebSocket del ESP32" placeholder="Dirección IP o WebSocket del ESP32" value={address} required
+                    onChange={(event) => setAddress(event.target.value)} />
+                  <button type="submit">Conectar ESP32</button>
+                </form>
+              </div>
+            </details>
+          </div>
+        )}
+        {connected && assemblyMode && (
+          <div className={s.connectionOption}>
+            <strong role="status">Modo de armado activo</strong>
+            {transport === "Web Serial" ? (
+              <>
+                <p>Cuando hayas terminado el armado, activa el control de la casa. El RP2040 se reiniciará.</p>
+                <button type="button" className={s.primary} onClick={finishAssembly} disabled={finishingAssembly}>
+                  {finishingAssembly ? "Activando modo domótica…" : "Activar modo domótica"}
+                </button>
+              </>
+            ) : <p>Desconecta el Wi-Fi y conecta el RP2040 por USB desde este panel para activar el modo domótica.</p>}
           </div>
         )}
         <nav className={s.views} aria-label="Vistas del monitor">

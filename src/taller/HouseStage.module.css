@@ -7,13 +7,9 @@
 .pickable:hover .face, .pickable:focus-visible .face { filter: brightness(1.08); }
 .pickable:focus-visible { outline: none; }
 
-/* Piezas nuevas del paso: entran desde arriba y quedan con contorno amarillo. */
-.fresh { animation: drop .6s cubic-bezier(.2, .8, .25, 1.15) both; }
-.fresh .face { stroke: var(--yellow-lo); stroke-width: 2.4px; }
-@keyframes drop {
-  from { transform: translateY(-3px); opacity: 0; }
-  to { transform: none; opacity: 1; }
-}
+.face[data-highlighted] { stroke: #007fa8; stroke-width: 2.4px; }
+.svg g[data-context] { opacity: .55; }
+.face[data-context] { fill-opacity: .48; stroke-opacity: .65; }
 
 /* Subconjuntos que todavía no se colocan: sombra para que se lean "en el aire". */
 .floating { filter: drop-shadow(0 1.6px 0 rgb(19 32 58 / .18)); }
@@ -40,5 +36,5 @@
 .decalPick:hover .pickRing, .decalPick:focus-visible .pickRing { opacity: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-  .fresh, .led, .screen { animation: none; }
+  .led, .screen { animation: none; }
 }

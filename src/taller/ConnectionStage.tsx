@@ -1,9 +1,11 @@
 import { useId, useState, type ReactNode } from "react";
 import { MODULES, moduleAtShieldRow, SHIELD_ROWS, type ModuleId, type ModuleInfo } from "@/content/kit";
+import { partPhoto } from "@/content/partImages";
 import { PcaInputWiring, PinoutDetail } from "@/features/pinmap/PinoutDetail";
 import { ShieldBoard } from "@/features/pinmap/ShieldBoard";
 import { WiringDiagram } from "@/features/pinmap/WiringDiagram";
 import { ManualDialog } from "@/ui/ManualDialog";
+import { ExpandableImage } from "@/ui/ExpandableImage";
 import buttons from "@/ui/ManualButton.module.css";
 import { PcaChannelMap, usesPcaChannelMap } from "./PcaChannelMap";
 import { NeoPinout } from "./NeoPinout";
@@ -24,6 +26,7 @@ export function ConnectionStage({ selected, onSelect, onPart }: {
   onPart: (id: ModuleId) => void;
 }) {
   const module = MODULES.find(({ id }) => id === selected)!;
+  const photo = partPhoto(selected);
   const pcaMap = usesPcaChannelMap(selected);
   const [showPinout, setShowPinout] = useState(false);
 
@@ -57,11 +60,22 @@ export function ConnectionStage({ selected, onSelect, onPart }: {
         </div>
         {showPinout
           ? <ConnectionPanel module={module} onPart={onPart} />
-          : <div className={s.map}>
-              {pcaMap ? <PcaChannelMap module={selected} /> : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
-                const next = moduleAtShieldRow(row);
-                if (next) onSelect(next.id);
-              }} />}
+          : <div className={s.mapLayout} data-photo={photo ? true : undefined}>
+              {photo && (
+                <figure className={s.modulePhoto}>
+                  <ExpandableImage key={selected} src={photo} title={module.name} compact />
+                  <figcaption>
+                    <strong>{module.name}</strong>
+                    <span>{module.where}</span>
+                  </figcaption>
+                </figure>
+              )}
+              <div className={s.map}>
+                {pcaMap ? <PcaChannelMap module={selected} /> : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
+                  const next = moduleAtShieldRow(row);
+                  if (next) onSelect(next.id);
+                }} />}
+              </div>
             </div>}
       </section>
     </div>

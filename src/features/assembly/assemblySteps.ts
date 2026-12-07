@@ -43,8 +43,8 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     title: "Base A y puerta",
     views: ["Posición de la puerta y las patas en la base A", "Puerta unida al brazo del servo SG90"],
     instructions: [
-      "Fija las cuatro patas de goma en las esquinas de la base A.",
-      "Fija la puerta y el soporte a la base. Instala el servo ya centrado con el tornillo del propio servo.",
+      "Coloca la base A en la mesa. Fija el soporte del servomotor junto al lugar de la puerta y monta el servo ya centrado con su tornillo.",
+      "Fija los cuatro regatones debajo de las esquinas e instala la puerta antes de colocar los laterales.",
       "Con la puerta cerrada, atornilla el brazo a la puerta sin girar el eje del servo.",
     ],
     hardware: "4 M3×8 para las patas, 2 M2×8 para la puerta y el soporte, 2 M3×10 para el brazo.",
@@ -64,24 +64,6 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     modules: ["enc", "rfid", "buzzer", "flame"],
     connections: ["Presenta la pared D cerca de su posición en la base. Conecta cada módulo a su fila del Shield y guía los cables hacia el interior. Para el RC522, lleva la alimentación al pin 3V3 y comparte tierra con el Shield."],
     models: ["rfid"],
-  },
-  {
-    id: "7",
-    title: "Panel F",
-    views: ["Cara exterior del panel F (render del kit original)", "Cara interior con los cables y el puente H (render del kit original)"],
-    instructions: [
-      "Fija la placa de detección de lluvia y su módulo de control al panel F.",
-      "Coloca el fotoresistor y el puente H en sus perforaciones.",
-      "Une las dos partes del sensor de lluvia con su cable de dos conductores.",
-    ],
-    note: "Las instrucciones indican qué piezas del render se montan en el taller.",
-    hardware: "M3×8 y M3×10 para el sensor de lluvia y M2.5×8 para el fotoresistor y el puente H.",
-    modules: ["rain", "ldr", "motor"],
-    connections: [
-      "Conecta el comparador de lluvia a D8 y el fotoresistor a A0 antes de asentar el panel F.",
-      "Lleva CH1 V+ (3.3 V) y CH1 GND al + y al − del MX1508. Conecta CH1 PWM a IN1 y CH2 PWM a IN2. Reserva MOTOR A para los dos cables del ventilador.",
-    ],
-    models: ["mx1508"],
   },
   {
     id: "3",
@@ -131,15 +113,34 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     connections: ["Conecta el botón táctil a A5 y deja holgura para encajar la pared E."],
   },
   {
+    id: "7",
+    title: "Panel F",
+    views: ["Cara exterior del panel F (render del kit original)", "Cara interior con los cables y el puente H (render del kit original)"],
+    instructions: [
+      "Fija la placa de detección de lluvia y su módulo de control al panel F.",
+      "Coloca el fotoresistor y el puente H en sus perforaciones.",
+      "Une las dos partes del sensor de lluvia con su cable de dos conductores.",
+      "Deja el panel F suelto hasta completar las conexiones de la planta baja.",
+    ],
+    note: "Las instrucciones indican qué piezas del render se montan en el taller.",
+    hardware: "M3×8 y M3×10 para el sensor de lluvia y M2.5×8 para el fotoresistor y el puente H.",
+    modules: ["rain", "ldr", "motor"],
+    connections: [
+      "Conecta el comparador de lluvia a D8 y el fotoresistor a A0 antes de asentar el panel F.",
+      "Lleva CH1 V+ (3.3 V) y CH1 GND al + y al − del MX1508. Conecta CH1 PWM a IN1 y CH2 PWM a IN2. Reserva MOTOR A para los dos cables del ventilador.",
+    ],
+    models: ["mx1508"],
+  },
+  {
     id: "9",
     title: "Planta baja",
     views: ["Planta baja abierta con la electrónica a la vista", "Planta baja con el panel F en su sitio"],
     instructions: [
-      "Reúne los conjuntos de las paredes, el panel F y la base A. Orienta cada pieza como en las vistas.",
-      "Encaja la base A a presión con las ranuras alineadas. Deja el panel F accesible para llevar los cables hacia la pared Q.",
+      "Reúne los conjuntos de las paredes, el panel F y la base A con sus regatones y el soporte del servomotor instalados. Orienta cada pieza como en las vistas.",
+      "Encaja la base A a presión con las ranuras alineadas. Deja abierto el techo para llevar los cables hacia la pared Q.",
     ],
     wiring: "review",
-    connections: ["Guía los cables que ya conectaste por dentro de la planta baja, con holgura junto a cada conector. Deja accesibles el Hub, la fila A4 y la salida MOTOR A para la planta alta. Puedes levantar el panel F para pasar los cables."],
+    connections: ["Guía los cables que ya conectaste por dentro de la planta baja, con holgura junto a cada conector. Deja accesibles el Hub, la fila A4 y la salida MOTOR A para la planta alta. Asienta el panel F una vez que hayas acomodado los cables y comprobado que ninguno queda atrapado."],
   },
   {
     id: "10",

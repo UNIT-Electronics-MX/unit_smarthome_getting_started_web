@@ -16,8 +16,15 @@ import { PART_INFO, STEPS, type PartId } from "./steps";
 import s from "./Lesson.module.css";
 
 /** Ficha de una pieza: reemplaza la lección mientras está abierta (Atrás o Esc regresa). */
-export function PartView({ id, currentStep, onBack }: { id: PartId; currentStep: string; onBack: () => void }) {
+export function PartView({ id, currentStep, onBack, onLoadInViewer, connectionsInViewer = false }: {
+  id: PartId;
+  currentStep: string;
+  onBack: () => void;
+  onLoadInViewer?: () => void;
+  connectionsInViewer?: boolean;
+}) {
   const [showConnections, setShowConnections] = useState(false);
+  const [largeDiagram, setLargeDiagram] = useState(false);
   const part = PART_INFO[id];
   const module = part.module;
   const testAtEnd = module && TEST_AT_END.includes(module.id);
@@ -29,11 +36,26 @@ export function PartView({ id, currentStep, onBack }: { id: PartId; currentStep:
       ? { src: partPhoto("dcmotor"), title: "Motor DC con hélice" }
       : undefined;
   const mount = STEPS.find((step) => step.id === part.step);
+  const opensViewer = Boolean(onLoadInViewer);
+  function openConnections() {
+    if (onLoadInViewer) {
+      onLoadInViewer();
+    } else {
+      setLargeDiagram(false);
+      setShowConnections(true);
+    }
+  }
   return (
     <>
-      <button type="button" className={s.back} onClick={onBack}><span aria-hidden="true">←</span> Volver al paso <kbd>Esc</kbd></button>
+      <button type="button" className={s.back} onClick={onBack}>
+        <span aria-hidden="true">←</span> {currentStep === "piezas" ? "Volver a módulos" : "Volver al paso"} <kbd>Esc</kbd>
+      </button>
       <h2 className={s.partName} id="part-name" tabIndex={-1}>{part.name}</h2>
-      <button type="button" className={s.wiringAction} aria-haspopup="dialog" onClick={() => setShowConnections(true)}>Ir a conexiones</button>
+      {!connectionsInViewer && (
+        <button type="button" className={s.wiringAction} aria-haspopup={opensViewer ? undefined : "dialog"} onClick={openConnections}>
+          Ir a conexiones
+        </button>
+      )}
       <div className={s.partHead}>
         {photo
           ? <ExpandableImage src={photo} title={id === "motor" ? "Puente H MX1508" : part.name} compact />
@@ -58,26 +80,43 @@ export function PartView({ id, currentStep, onBack }: { id: PartId; currentStep:
       )}
       {id === "shield" && <a className={s.primary} href="#paso/shield-3v3">Ver cómo verificar el Shield</a>}
       {showConnections && (
-        <ManualDialog title={`Conexiones de ${part.name}`} onClose={() => setShowConnections(false)}>
-          <div className={s.connectionPreview}>
-            <div className={s.connectionModel}>
+        <ManualDialog wide title={`Conexiones de ${part.name}`} onClose={() => setShowConnections(false)}>
+          <div className={s.connectionToolbar}>
+            <button type="button" className={s.wiringAction} aria-pressed={largeDiagram} onClick={() => setLargeDiagram(!largeDiagram)}>
+              {largeDiagram ? "Ver render y cableado" : "Ampliar cableado"}
+            </button>
+          </div>
+          <div className={s.connectionPreview} data-diagram-only={largeDiagram || undefined}>
+            <div className={s.connectionModel} hidden={largeDiagram}>
               <Casa3D compact assembled={CASA_ALL_STEPS} focus={CASA_PART_NODES[id]} label={`Ubicación de ${part.name} en la casa`} />
             </div>
             <div className={s.connectionDetails}>
-              <p className={s.where}>{part.where}</p>
-              {module?.id === "pca" ? <PcaInputWiring /> : module ? <WiringDiagram module={module} /> : null}
-              {(id === "hub" || id === "dualmcu") && <HubConnection />}
-              {id === "dualmcu" && <p>El USB-C se usa para programar y probar. La alimentación de 12 V entra por el jack de la placa.</p>}
-              {id === "shield" && <p>Encaja el Shield sobre la DualMCU ONE después de <a href="#paso/shield-3v3">adaptarlo a 3.3 V</a>.</p>}
-              {module?.danger && <p className={s.warn}>{module.danger}</p>}
-              {module?.note && <p className={s.note}>{module.note}</p>}
-              {mount && part.step !== currentStep && (
-                <a className={s.primary} href={`#paso/${part.step}`}>Ver paso de montaje</a>
-              )}
+              <PartConnectionDetails id={id} />
+              <div className={s.partActions}>
+                {mount && part.step !== currentStep && (
+                  <a className={s.primary} href={`#paso/${part.step}`}>Ver paso de montaje</a>
+                )}
+              </div>
             </div>
           </div>
         </ManualDialog>
       )}
+    </>
+  );
+}
+
+export function PartConnectionDetails({ id }: { id: PartId }) {
+  const part = PART_INFO[id];
+  const module = part.module;
+  return (
+    <>
+      <p className={s.where}>{part.where}</p>
+      {module?.id === "pca" ? <PcaInputWiring /> : module ? <WiringDiagram module={module} /> : null}
+      {(id === "hub" || id === "dualmcu") && <HubConnection />}
+      {id === "dualmcu" && <p>El USB-C se usa para programar y probar. La alimentación de 12 V entra por el jack de la placa.</p>}
+      {id === "shield" && <p>Encaja el Shield sobre la DualMCU ONE después de <a href="#paso/shield-3v3">adaptarlo a 3.3 V</a>.</p>}
+      {module?.danger && <p className={s.warn}>{module.danger}</p>}
+      {module?.note && <p className={s.note}>{module.note}</p>}
     </>
   );
 }

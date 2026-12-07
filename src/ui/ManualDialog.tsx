@@ -2,10 +2,11 @@ import { useId, useLayoutEffect, useRef, type ReactNode } from "react";
 import buttons from "./ManualButton.module.css";
 import s from "./ManualDialog.module.css";
 
-export function ManualDialog({ title, children, onClose }: {
+export function ManualDialog({ title, children, onClose, wide = false }: {
   title: string;
   children: ReactNode;
   onClose: () => void;
+  wide?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const pressedBackdrop = useRef(false);
@@ -20,6 +21,7 @@ export function ManualDialog({ title, children, onClose }: {
     <dialog
       ref={ref}
       className={s.dialog}
+      data-wide={wide || undefined}
       aria-labelledby={heading}
       onClose={onClose}
       onPointerDown={(event) => {

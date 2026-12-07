@@ -48,7 +48,7 @@ const BOARD_PART_LABEL: Readonly<Partial<Record<PartKey, string>>> = {
   dcmotor: "Motor con hélice",
 };
 
-export function MicroPythonPage({ manifest, view, module, visible = true, connectionTarget, onConnect, onShowWiring, guide = false, practice = false, practiceModule, practicePreview, selectedBoard, onBoardChange }: {
+export function MicroPythonPage({ manifest, view, module, visible = true, connectionTarget, onConnect, onShowWiring, guide = false, practice = false, practiceModule, practicePreview, initialBoard = "rp2", initialMain = false }: {
   manifest: FirmwareManifest | null;
   view: "firmware" | "programas";
   module?: ModuleId;
@@ -61,8 +61,8 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
   practice?: boolean;
   practiceModule?: ModuleId;
   practicePreview?: ReactNode;
-  selectedBoard?: Platform;
-  onBoardChange?: (board: Platform) => void;
+  initialBoard?: Platform;
+  initialMain?: boolean;
 }) {
   const { serial } = navigator as ReplNavigator;
   const [guideView, setGuideView] = useState<"cable" | "firmware" | "programas">("cable");
@@ -72,14 +72,16 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
   const mounted = useRef(true);
   const outputRef = useRef<HTMLPreElement>(null);
   const lineNumbersRef = useRef<HTMLPreElement>(null);
-  const [localBoard, setLocalBoard] = useState<Platform>("rp2");
-  const board = selectedBoard ?? localBoard;
+  const [localBoard, setLocalBoard] = useState<Platform>(initialBoard);
+  const board = guide ? "rp2" : localBoard;
   const { connected: connections, installed, running: runningOnBoard } = useBoards();
   const [tasks, setTasks] = useState<Partial<Record<Platform, Task>>>({});
   const moduleExample = practice && practiceModule ? programForModule(practiceModule) : undefined;
   const [selection, setSelection] = useState(() => ({
-    rp2: practice ? (moduleExample ?? STARTER_PROGRAMS.rp2).id : PROGRAMS.find((item) => item.board === "rp2")!.id,
-    esp32: practice ? STARTER_PROGRAMS.esp32.id : PROGRAMS.find((item) => item.board === "esp32")!.id,
+    rp2: practice && !(initialMain && initialBoard === "rp2")
+      ? (moduleExample ?? STARTER_PROGRAMS.rp2).id
+      : "rp2040/main.py",
+    esp32: practice && !(initialMain && initialBoard === "esp32") ? STARTER_PROGRAMS.esp32.id : "esp32/main.py",
   }));
   const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [outputs, setOutputs] = useState(EMPTY_TEXT);
@@ -104,7 +106,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
   const notice = notices[board];
   const transfer = transfers[board];
   const boardPrograms = PROGRAMS.filter((item) => item.board === board);
-  const examples = practice ? [STARTER_PROGRAMS[board], ...boardPrograms.filter((item) => item.file !== "main.py")] : boardPrograms;
+  const examples = practice ? [STARTER_PROGRAMS[board], ...boardPrograms] : boardPrograms;
   if (moduleExample?.board === board && !examples.some((item) => item.id === moduleExample.id)) {
     examples.unshift(moduleExample);
   }
@@ -160,9 +162,9 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
   function chooseBoard(next: Platform) {
     if (next === board) return;
     setEditingWifi(false);
+    setSsid("");
     setPassword("");
-    if (onBoardChange) onBoardChange(next);
-    else setLocalBoard(next);
+    setLocalBoard(next);
   }
 
   async function perform(name: Task, action: () => Promise<void>) {
@@ -311,6 +313,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
       .replace(ssidLine, () => `WIFI_SSID = ${JSON.stringify(ssid)}`)
       .replace(passwordLine, () => `WIFI_CLAVE = ${JSON.stringify(password)}`);
     setDrafts((previous) => ({ ...previous, [program.id]: configured }));
+    setSsid("");
     setPassword("");
     setEditingWifi(false);
     setNotice("Configuración aplicada a main.py. Guarda el programa en la placa para usarla.");
@@ -322,7 +325,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
         onConnect?.();
         void connect();
       }}>
-        {task === "connect" ? "Conectando…" : module ? "Conectar RP2040 por USB" : "Conectar por USB"}
+        {task === "connect" ? "Conectando…" : module || startsAlone ? `Conectar ${BOARD_NAMES[board]} por USB` : "Conectar por USB"}
       </button>;
 
   const commandForm = (
@@ -362,7 +365,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
       </header>
       {!practice && <div className={s.toolbar}>
         {!module && !practice && <span className={s.mono}>115200 baudios</span>}
-        {!connectionTarget && !practice && connectionButton}
+        {!connectionTarget && (guide || module) && connectionButton}
         {guide && <button type="button" className={s.main} disabled={!ready} onClick={copy}>Guardar y arrancar</button>}
         {module && (
           task === "run" || task === "command"
@@ -374,8 +377,8 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
       {flashing && <p>Espera a que termine la grabación del firmware.</p>}
       {(module || guide || practice) && notice && <p role="status" className={s.notice}>{notice}</p>}
       {(module || guide || practice) && transfer !== undefined && (!practice || transfer < 100) && <TransferProgress label="Copia de archivos MicroPython" percent={transfer} />}
-      <pre ref={outputRef} tabIndex={0} aria-label={`Mensajes de ${BOARD_NAMES[board]}`}>{output || (practice ? connected ? "Placa lista. Pulsa Ejecutar y compara la salida con el resultado esperado." : "Conecta la placa para ver aquí el resultado de la prueba." : module ? connected ? "Pulsa Ejecutar prueba." : "Conecta el RP2040 para iniciar la prueba." : "La salida de la placa aparecerá aquí.")}</pre>
-      {!practice && (module ? <details className={s.disclosure}><summary>Comando manual</summary>{commandForm}</details> : commandForm)}
+      <pre ref={outputRef} tabIndex={0} aria-label={`Mensajes de ${BOARD_NAMES[board]}`}>{output || (practice && !startsAlone ? connected ? "Placa lista. Pulsa Ejecutar y compara la salida con el resultado esperado." : "Conecta la placa para ver aquí el resultado de la prueba." : module ? connected ? "Pulsa Ejecutar prueba." : "Conecta el RP2040 para iniciar la prueba." : "La salida de la placa aparecerá aquí.")}</pre>
+      {!practice && (module || guide ? <details className={s.disclosure}><summary>Comando manual</summary>{commandForm}</details> : commandForm)}
       {!module && !practice && <label className={s.autoScroll}><input type="checkbox" checked={autoScroll} onChange={(event) => setAutoScroll(event.target.checked)} /> Desplazamiento automático</label>}
     </section>
   );
@@ -508,7 +511,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
               <a href="#micropython/firmware" aria-current={activeView === "firmware" ? "page" : undefined}>Firmware</a>
               <a href="#micropython/programas" aria-current={activeView === "programas" ? "page" : undefined}>Programas y consola</a>
             </nav>}
-        <div role="group" aria-label="Microcontrolador" className={s.group} hidden={activeView === "cable"}>
+        {!guide && <div role="group" aria-label="Microcontrolador" className={s.group}>
           {BOARDS.map(({ id, label }) => (
             <button key={id} type="button" data-board={id} aria-pressed={board === id} disabled={flashing} onClick={() => chooseBoard(id)}>
               <span aria-hidden="true" className={s.boardDot} />
@@ -516,7 +519,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
               <span className={s.boardConnection}>{connections[id] ? "USB conectado" : "Sin conexión"}</span>
             </button>
           ))}
-        </div>
+        </div>}
       </div>}
       {activeView === "cable" && (
         <section className={s.panel} aria-labelledby="mp-usb-cable">
@@ -529,8 +532,8 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
       )}
       {guide && activeView !== "cable" && <p className={s.setupSteps}>
         {activeView === "firmware"
-          ? board === "rp2" ? "Después de grabar el RP2040 y esperar su reinicio, abre Cargar programa." : "Instala MicroPython en el ESP32 si vas a usar el control por Wi-Fi."
-          : board === "rp2" ? "Conecta el RP2040 por USB y pulsa Guardar y arrancar para copiar Casa completa." : "Abre Configurar Wi-Fi y editar main.py, aplica tu red y luego pulsa Guardar y arrancar."}
+          ? "Después de grabar el RP2040 y esperar su reinicio, abre Cargar programa."
+          : "Conecta el RP2040 por USB y pulsa Guardar y arrancar para copiar Casa completa."}
       </p>}
       {!module && !practice && activeView === "firmware" && installed[board] && (
         <p className={s.testOk} role="status">✓ Ya detectamos MicroPython en el {BOARD_NAMES[board]} de esta computadora. Solo vuelve a instalarlo si algo falla.</p>
@@ -539,8 +542,8 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
 
       {!module && !practice && <div hidden={activeView !== "firmware"}>
         <div className={s.flashGrid}>
-          {BOARDS.map(({ id }) => (
-            <section key={id} data-board={id} className={`${s.panel} ${s.firmwarePanel}`} hidden={guide && board !== id} aria-labelledby={`mp-flash-${id}`}>
+          {BOARDS.filter(({ id }) => !guide || id === "rp2").map(({ id }) => (
+            <section key={id} data-board={id} className={`${s.panel} ${s.firmwarePanel}`} aria-labelledby={`mp-flash-${id}`}>
               <header className={s.panelHead}><h2 id={`mp-flash-${id}`}>{BOARD_NAMES[id]}</h2></header>
               <dl className={s.facts}>
                 <dt>Formato</dt><dd>{id === "rp2" ? "UF2 · PICOBOOT" : "BIN · esptool"}</dd>
@@ -569,46 +572,89 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
                 <span>Qué quieres probar</span>
                 <select value={program.id} disabled={busy} onChange={(event) => {
                   const id = event.target.value;
-                  setSelection((previous) => ({ ...previous, [board]: id }));
-                  setNotice("");
+                  const targetBoard = PROGRAMS.find((item) => item.id === id)?.board ?? board;
+                  chooseBoard(targetBoard);
+                  setSelection((previous) => ({ ...previous, [targetBoard]: id }));
+                  setNotices((previous) => ({ ...previous, [targetBoard]: "" }));
                 }}>
-                  {examples.map((item) => <option key={item.id} value={item.id}>{item.title}</option>)}
+                  <optgroup label="Pruebas">
+                    {examples.filter(({ file }) => file !== "main.py").map((item) => (
+                      <option key={item.id} value={item.id}>{item.title}</option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Programas de la casa">
+                    {PROGRAMS.filter(({ file }) => file === "main.py").map((item) => (
+                      <option key={item.id} value={item.id}>{item.title} · {BOARD_NAMES[item.board]}</option>
+                    ))}
+                  </optgroup>
                 </select>
               </label>}
             </header>
-            <div className={s.toolbar} role="group" aria-label="Acciones del programa">
-              {practice && (
-                <>
-                  <label className={s.examplePicker}>
-                    <span>Placa</span>
-                    <select value={board} onChange={(event) => chooseBoard(event.target.value as Platform)}>
-                      {BOARDS.map(({ id }) => <option key={id} value={id}>{BOARD_NAMES[id]}</option>)}
-                    </select>
-                  </label>
-                  {connectionButton}
-                </>
+            <div className={s.programActions}>
+              {startsAlone && (
+                <p className={s.setupSteps}>
+                  {wifiConfig
+                    ? "Aplica los datos de tu red en Configurar Wi-Fi, conecta el ESP32 por USB y pulsa Guardar y arrancar."
+                    : "Conecta el RP2040 por USB y pulsa Guardar y arrancar. El taller cargará Casa completa y sus bibliotecas."}
+                </p>
               )}
-              {!startsAlone && <button type="button" className={s.main} disabled={!ready} onClick={run}>Ejecutar</button>}
-              {!practice && <button type="button" className={startsAlone ? s.main : undefined} disabled={!ready} onClick={copy}>
-                {startsAlone ? "Guardar y arrancar" : "Guardar en la placa"}
-              </button>}
-              {practice && <a className={s.downloadCode}
-                href={`data:text/x-python;charset=utf-8,${encodeURIComponent(program.code)}`} download={program.file}>Descargar código base</a>}
-              {(!practice || task === "run" || task === "command") && <button type="button" disabled={!connected || (!!task && task !== "run" && task !== "command")} onClick={stop}>Detener</button>}
-            </div>
-            {board === "rp2" && !practice && (
-              <section className={s.libraries} aria-labelledby="mp-libraries">
-                <div>
-                  <h3 id="mp-libraries">Bibliotecas del RP2040</h3>
-                  <p>OLED, PCA9685, RFID y sensor AHT10.</p>
+              {wifiConfig && (
+                <div className={s.configuration}>
+                  <button type="button" aria-expanded={editingWifi} onClick={() => {
+                    if (editingWifi) {
+                      setSsid("");
+                      setPassword("");
+                    }
+                    setEditingWifi(!editingWifi);
+                  }}>Configurar Wi-Fi</button>
+                  {editingWifi && (
+                    <form className={s.wifiForm} autoComplete="off" onSubmit={configureWifi}>
+                      <p className={s.wifiPrivacy}>
+                        <strong>Privacidad y uso educativo.</strong> El nombre y la clave de tu red permanecen temporalmente en el editor. Al pulsar <strong>Guardar y arrancar</strong>, se copian por USB al <code>main.py</code> del ESP32, donde la clave queda legible. La página no los envía a un servidor ni los guarda en el almacenamiento del sitio. Tu navegador o gestor de contraseñas podría conservar lo que escribes según su configuración. Usa una red de pruebas y evita compartir el código con tu clave.
+                      </p>
+                      <label>Red Wi-Fi de 2,4 GHz<input autoComplete="off" value={ssid} onChange={(event) => setSsid(event.target.value)} required /></label>
+                      <label>Contraseña<input type="password" autoComplete="off" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
+                      <button type="submit" disabled={busy}>Aplicar al código</button>
+                    </form>
+                  )}
                 </div>
-                <button type="button" disabled={!ready} onClick={installLibraries}>
-                  {task === "libraries" ? "Instalando…" : "Instalar bibliotecas"}
-                </button>
-              </section>
-            )}
-            {!practice && notice && <p role="status" className={s.notice}>{notice}</p>}
-            {!practice && transfer !== undefined && <TransferProgress label="Copia de archivos MicroPython" percent={transfer} />}
+              )}
+              <div className={s.toolbar} role="group" aria-label="Acciones del programa">
+                {practice && (
+                  <>
+                    <label className={s.examplePicker}>
+                      <span>Placa</span>
+                      <select value={board} disabled={busy} onChange={(event) => chooseBoard(event.target.value as Platform)}>
+                        {BOARDS.map(({ id }) => <option key={id} value={id}>{BOARD_NAMES[id]}</option>)}
+                      </select>
+                    </label>
+                  </>
+                )}
+                {!connectionTarget && connectionButton}
+                {!startsAlone && <button type="button" className={s.main} disabled={!ready} onClick={run}>Ejecutar</button>}
+                {(!practice || startsAlone) && <button type="button" className={startsAlone ? s.main : undefined} disabled={!ready} onClick={copy}>
+                  {startsAlone ? "Guardar y arrancar" : "Guardar en la placa"}
+                </button>}
+                {practice && !startsAlone && <a className={s.downloadCode}
+                  href={`data:text/x-python;charset=utf-8,${encodeURIComponent(program.code)}`} download={program.file}>
+                  Descargar código base
+                </a>}
+                {(!practice || task === "run" || task === "command") && <button type="button" disabled={!connected || (!!task && task !== "run" && task !== "command")} onClick={stop}>Detener</button>}
+              </div>
+              {board === "rp2" && !practice && (
+                <section className={s.libraries} aria-labelledby="mp-libraries">
+                  <div>
+                    <h3 id="mp-libraries">Bibliotecas del RP2040</h3>
+                    <p>OLED, PCA9685, RFID y sensor AHT10.</p>
+                  </div>
+                  <button type="button" disabled={!ready} onClick={installLibraries}>
+                    {task === "libraries" ? "Instalando…" : "Instalar bibliotecas"}
+                  </button>
+                </section>
+              )}
+              {!practice && notice && <p role="status" className={s.notice}>{notice}</p>}
+              {!practice && transfer !== undefined && <TransferProgress label="Copia de archivos MicroPython" percent={transfer} />}
+            </div>
               </>}
             <div className={s.ide}>
               {!guide && !practice && <nav className={s.files} aria-label="Archivos de ejemplo">
@@ -625,18 +671,6 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
                   {!practice && <p>{program.about}</p>}
                   {program.id in drafts && <button type="button" disabled={busy} onClick={() => setDrafts(({ [program.id]: _, ...rest }) => rest)}>Restaurar</button>}
                 </div>}
-                {wifiConfig && (
-                  <div className={s.configuration}>
-                    <button type="button" aria-expanded={editingWifi} onClick={() => setEditingWifi(!editingWifi)}>Configurar Wi-Fi</button>
-                    {editingWifi && (
-                      <form className={s.wifiForm} onSubmit={configureWifi}>
-                        <label>Red Wi-Fi de 2,4 GHz<input value={ssid} onChange={(event) => setSsid(event.target.value)} required /></label>
-                        <label>Contraseña<input type="password" value={password} onChange={(event) => setPassword(event.target.value)} /></label>
-                        <button type="submit" disabled={busy}>Aplicar al código</button>
-                      </form>
-                    )}
-                  </div>
-                )}
                 <div className={s.codeSurface} data-numbered={practice || undefined}>
                   {practice && <pre className={s.lineNumbers} ref={lineNumbersRef} aria-hidden="true">
                     {code.split("\n").map((_, index) => index + 1).join("\n")}
@@ -660,7 +694,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
           {practice && (
               <section className={s.testPreview} aria-labelledby="test-preview-heading">
                 <header className={s.panelHead}>
-                  <h2 id="test-preview-heading">En prueba</h2>
+                  <h2 id="test-preview-heading">{startsAlone ? "Programa de la casa" : "En prueba"}</h2>
                   <span className={s.testExample}>{program.title}</span>
                 </header>
                 <div className={s.testVisuals} data-preview={practicePreview ? true : undefined}>
@@ -678,6 +712,7 @@ export function MicroPythonPage({ manifest, view, module, visible = true, connec
                   </div>
                   {practicePreview}
                 </div>
+                {startsAlone && <p>Después de cargar el programa, abre <a href="#serial">Control de la casa</a>.</p>}
                 {instructions && <div className={s.practiceInstructions} aria-label="Cómo hacer la prueba">
                   <p><strong>Necesitas</strong> {instructions.needs}</p>
                   <p><strong>Prueba</strong> {instructions.action}</p>

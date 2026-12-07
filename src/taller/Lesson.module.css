@@ -116,10 +116,15 @@
   padding: 7px 11px; border: 1px solid var(--navy); border-radius: 7px;
   background: var(--navy); color: #fff; font: 600 .88rem/1.25 var(--font-body); cursor: pointer;
 }
-.connectionPreview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
-.connectionModel { block-size: clamp(180px, 40vh, 330px); background: var(--tile); border-radius: 8px; overflow: hidden; }
+.connectionPreview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+.connectionModel { block-size: clamp(235px, 52vh, 520px); background: var(--tile); border-radius: 8px; overflow: hidden; }
 .connectionDetails { min-inline-size: 0; }
-@media (max-width: 640px) {
+.connectionToolbar { display: flex; justify-content: flex-end; margin-block-end: 8px; }
+.connectionPreview[data-diagram-only] { grid-template-columns: minmax(0, 1fr); }
+.connectionPreview[data-diagram-only] .connectionDetails { inline-size: min(100%, 840px); justify-self: center; }
+.connectionDetails figure > svg { max-inline-size: 760px; }
+.connectionPreview[data-diagram-only] .connectionDetails figure > svg { max-inline-size: none; }
+@media (max-width: 760px) {
   .connectionPreview { grid-template-columns: minmax(0, 1fr); }
   .connectionModel { block-size: 175px; }
 }

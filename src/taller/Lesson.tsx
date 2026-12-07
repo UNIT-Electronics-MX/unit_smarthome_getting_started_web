@@ -92,16 +92,7 @@ export function Lesson({ step, onPart, onSelectModule, structureStep, onStructur
           ) : (
             <button type="button" className={s.primary} onClick={() => onStructureStep(0)}>Empezar el ensamble</button>
           )}
-          <label className={s.partPicker}>
-            <span>Etapa del ensamble</span>
-            <select value={structureStep ?? ""} onChange={(event) => {
-              onStructureStep(event.target.value === "" ? undefined : Number(event.target.value));
-            }}>
-              <option value="">Estructura completa</option>
-              {STRUCTURE_ASSEMBLY.map(({ label }, index) => <option key={index} value={index}>{index + 1}. {label}</option>)}
-            </select>
-          </label>
-          <p className={s.lead}>Toca una pieza del visor para separarla y ver cómo encaja.</p>
+          <p className={s.lead}>Selecciona una pieza en el visor para ver dónde encaja en la estructura.</p>
           <details className={s.details}>
             <summary>Piezas de la estructura</summary>
             <ul className={s.list}>
@@ -119,7 +110,7 @@ export function Lesson({ step, onPart, onSelectModule, structureStep, onStructur
     case "piezas":
       return (
         <>
-          <p className={s.lead}>Elige qué quieres probar. También puedes tocar un módulo en la casa 3D.</p>
+          <p className={s.lead}>Para probar un módulo, selecciónalo en la lista o toca su pieza en la casa 3D. Para usar toda la casa, abre <strong>Control de la casa</strong> en la barra superior.</p>
           <ul className={s.quickParts} aria-label="Pruebas de la Smart Home">
             {QUICK_PARTS.map(({ id, label }) => (
               <li key={id}>
@@ -140,13 +131,8 @@ export function Lesson({ step, onPart, onSelectModule, structureStep, onStructur
               {BENCH.map((id) => <option key={id} value={id}>{PART_INFO[id].name}</option>)}
             </select>
           </label>
-          <div className={s.partActions}>
-            <a className={s.primary} href="#paso/estructura">Ensamble 3D</a>
-            <a className={s.back} href="#paso/armado-8">Montar y conectar módulos</a>
-          </div>
-          <p className={s.note}>Monta los módulos que tengas a mano y deja espacio para agregar los demás después.</p>
           <details className={s.details}>
-            <summary>Herramientas y reglas de conexión</summary>
+            <summary>Antes de conectar y probar</summary>
             <ul className={s.list}>{NEEDS.map((item) => <li key={item}>{item}</li>)}</ul>
             <p><a href={SOLDERING_KITS} target="_blank" rel="noreferrer">Kits de cautín de UNIT Electronics</a></p>
             <ul className={s.list}>{RULES.map((rule) => <li key={rule.n}>{rule.text}</li>)}</ul>
@@ -160,11 +146,11 @@ export function Lesson({ step, onPart, onSelectModule, structureStep, onStructur
         <>
           <ol className={s.numbered}>
             <li>Con el Shield desmontado, conecta la DualMCU ONE por USB.</li>
-            <li>En <strong>Cargar programa</strong>, elige <strong>RP2040 → Casa completa</strong>.</li>
+            <li>Si el RP2040 aún no tiene MicroPython, sigue <strong>Instalar MicroPython</strong>.</li>
+            <li>En <strong>Cargar programa</strong>, conecta el RP2040 y pulsa <strong>Guardar y arrancar</strong> para instalar <strong>Casa completa</strong>.</li>
           </ol>
           <details className={s.details}>
-            <summary>Wi-Fi, botones y comprobación con la pantalla</summary>
-            <p>Para usar Wi-Fi, copia <strong>ESP32 → Control por Wi-Fi</strong> y configura tu red.</p>
+            <summary>Botones y comprobación con la pantalla</summary>
             <p>{FIRMWARE.buttons}</p>
             <p>{FIRMWARE.check}</p>
           </details>
@@ -268,7 +254,10 @@ export function Lesson({ step, onPart, onSelectModule, structureStep, onStructur
       return (
         <>
           <p className={s.lead}>Prueba los módulos que hayas instalado, uno a la vez.</p>
-          <p>Si activaste el modo de armado, <a href="#paso/enciende/usb">abre la demo completa</a> y termina las pruebas USB antes del primer encendido.</p>
+          <p>Si activaste el modo de armado, <a href="#paso/enciende/usb">termina las pruebas USB</a> antes del primer encendido.</p>
+          <div className={s.partActions}>
+            <a className={s.primary} href="#serial">Abrir Control de la casa</a>
+          </div>
           <ol className={s.numbered}>
             <li>Revisa el cableado y alimenta la DualMCU ONE con el eliminador del kit.</li>
             <li>Prueba una función que hayas montado. Por ejemplo, acerca una tarjeta si instalaste el lector RFID o pulsa el encoder si instalaste la puerta.</li>

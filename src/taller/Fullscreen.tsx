@@ -1,8 +1,7 @@
 import { useEffect, useState, type RefObject } from "react";
 import s from "./Casa3D.module.css";
 
-/** Botón que pone en pantalla completa el contenedor del visor 3D. Esc o el mismo botón salen. */
-export function FullscreenButton({ target }: { target: RefObject<HTMLElement | null> }) {
+export function FullscreenButton({ target, inline = false }: { target: RefObject<HTMLElement | null>; inline?: boolean }) {
   const [active, setActive] = useState(false);
 
   useEffect(() => {
@@ -13,7 +12,7 @@ export function FullscreenButton({ target }: { target: RefObject<HTMLElement | n
 
   if (!document.fullscreenEnabled) return null;
   return (
-    <button type="button" className={s.fullscreen} aria-pressed={active}
+    <button type="button" className={s.fullscreen} data-inline={inline || undefined} aria-pressed={active}
       aria-label={active ? "Salir de pantalla completa" : "Ver en pantalla completa"}
       onClick={() => {
         if (document.fullscreenElement) void document.exitFullscreen();

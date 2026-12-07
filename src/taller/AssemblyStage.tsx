@@ -7,6 +7,7 @@ import type { ModuleId } from "@/content/kit";
 import { ShieldBoard } from "@/features/pinmap/ShieldBoard";
 import { DiagramScaleControls, type DiagramScale } from "@/ui/DiagramViewport";
 import { Casa3D, type ModelStatus } from "./Casa3D";
+import { PartConnectionDetails } from "./PartView";
 import { PcaChannelMap, usesPcaChannelMap } from "./PcaChannelMap";
 import { PartsStage } from "./Stages";
 import { HouseStage } from "./HouseStage";
@@ -18,9 +19,10 @@ type ViewMode = "montaje" | "ilustracion" | "shield" | "pca" | "piezas";
 
 const SLOW_LOAD_MS = 4000;
 const EXTERNAL_PARTS = [...STRUCTURE_PARTS, ...STRUCTURE_COMPONENTS];
+const FEET_PATH = STRUCTURE_PARTS.find(({ id }) => id === "feet")?.path;
 const RFID_ACCESSORIES = CAD_MODELS.filter(({ id }) => id === "tarjeta" || id === "llavero");
 
-export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, structureStep }: {
+export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, structureStep, connectionsPart, onCloseConnections }: {
   stepId: string;
   stage: Extract<Stage, { kind: "house" }>;
   title: string;
@@ -28,20 +30,19 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
   structureStep?: number;
   moduleId?: ModuleId;
   onPick: (id: PartId) => void;
+  connectionsPart?: PartId;
+  onCloseConnections: () => void;
 }) {
   const home = stepId === "piezas";
   const [preferIllustration, setPreferIllustration] = useState(false);
   const [modelStatus, setModelStatus] = useState<ModelStatus>("loading");
   const [slowLoad, setSlowLoad] = useState(false);
-  const initial = { step: stepId, mode: (preferIllustration && !stage.structure ? "ilustracion" : "montaje") as ViewMode, flipped: false, scale: 100 as DiagramScale };
+  const initial = { step: stepId, mode: (preferIllustration && !stage.structure ? "ilustracion" : "montaje") as ViewMode, scale: 100 as DiagramScale };
   const [display, setDisplay] = useState(initial);
   const current = display.step === stepId ? display : initial;
-  const { flipped, scale } = current;
-  const [installedPart, setInstalledPart] = useState<PartId>();
+  const { scale } = current;
   const selectedPart = home && focus ? PART_INFO[focus] : undefined;
-  const canSeparate = Boolean(selectedPart && focus && CASA_PART_NODES[focus]?.length);
   const [structureSelection, setStructureSelection] = useState<StructureSelection>();
-  const [structureSeparated, setStructureSeparated] = useState(false);
   const recommended = stage.structure && structureStep !== undefined ? STRUCTURE_ASSEMBLY[structureStep] : undefined;
   const [showComponents, setShowComponents] = useState(false);
   const structureParts = recommended?.paths ?? stage.structure;
@@ -51,23 +52,22 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
   }, [structureParts, showComponents]);
   const activeStructure = structureSelection && structurePaths?.includes(structureSelection.path)
     ? structureSelection : recommended?.selection;
-  const structurePart = EXTERNAL_PARTS.find(({ path }) => path === activeStructure?.path);
+  const canInspect = home || Boolean(stage.structure);
+  const canCloseup = Boolean(activeStructure || (home && focus && CASA_PART_NODES[focus]?.length));
+  const canLookBelow = Boolean(activeStructure && activeStructure.path === FEET_PATH);
+  const cameraKey = JSON.stringify([stepId, structureStep, activeStructure, focus]);
+  const [cameraOverride, setCameraOverride] = useState<{ key: string; closeup: boolean; below: boolean; flipped: boolean }>();
+  const camera = cameraOverride?.key === cameraKey ? cameraOverride : { key: cameraKey, closeup: false, below: false, flipped: false };
+  const { flipped } = camera;
+  const closeup = canCloseup && camera.closeup;
 
   useEffect(() => {
     setStructureSelection(undefined);
-    setStructureSeparated(false);
   }, [structureStep]);
-  const separated = stage.structure ? Boolean(structurePart && structureSeparated) : canSeparate && installedPart !== focus;
 
-  function pickStructure(selection: StructureSelection | undefined) {
-    setStructureSelection(selection);
-    setStructureSeparated(Boolean(selection));
-  }
-  const requestedMode = selectedPart && current.mode === "piezas" ? "montaje" : current.mode;
+  const requestedMode = connectionsPart || (selectedPart && current.mode === "piezas") ? "montaje" : current.mode;
   const failed = requestedMode === "montaje" && modelStatus === "error";
   const mode = failed ? "ilustracion" : requestedMode;
-
-  useEffect(() => { setInstalledPart(undefined); }, [focus]);
 
   useEffect(() => {
     if (mode !== "montaje" || modelStatus !== "loading") return;
@@ -83,31 +83,44 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
     }
     setDisplay({ ...current, mode: next });
   }
-  const initialView = recommended?.back ? "back" : stage.view;
+  const support = STRUCTURE_COMPONENTS.find(({ path }) => path === activeStructure?.path)?.support;
+  const selectedStage = structureSelection && activeStructure
+    ? STRUCTURE_ASSEMBLY.find(({ path }) => path === (support ?? activeStructure.path))
+    : undefined;
+  const initialView = (selectedStage ?? recommended)?.back ? "back" : stage.view;
   const view = flipped ? (initialView === "front" ? "back" : "front") : initialView;
   const module = moduleId ? PART_INFO[moduleId].module : undefined;
   const mapModule = moduleId;
+  const currentStep = stage.lit || stepId === "armado-9" ? undefined : stage.assembled.at(-1);
 
   return (
     <div className={layout.reference}>
       <section className={s.assemblyCanvas} aria-label="Vista del paso">
-        <div className={s.modelCanvas} data-view={mode}>
+        <div className={s.modelCanvas} data-view={mode} data-connections={connectionsPart ? true : undefined}>
           {mode === "montaje" && (
-            <Casa3D assembled={stage.assembled} structure={structurePaths} current={stage.lit || stepId === "armado-9" ? undefined : stage.assembled.at(-1)}
-              focus={focus ? CASA_PART_NODES[focus] : undefined} separated={separated}
-              structureSelection={stage.structure ? activeStructure : undefined} structureBelow={recommended?.below} onPickStructure={stage.structure ? pickStructure : undefined} onPick={stage.structure ? undefined : onPick} onStatus={setModelStatus}
+            <Casa3D assembled={stage.assembled} structure={structurePaths} current={currentStep}
+              focus={focus ? CASA_PART_NODES[focus] : undefined}
+              structureSelection={stage.structure ? activeStructure : undefined} inspect={canInspect} closeup={closeup}
+              structureBelow={canLookBelow && camera.below} onPickStructure={stage.structure ? setStructureSelection : undefined}
+              onPick={stage.structure ? undefined : onPick} onStatus={setModelStatus}
               back={view === "back"} label={home ? "Casa con sensores en 3D" : stage.structure ? `Ensamble 3D ${showComponents ? "con sensores y módulos" : "de la estructura"}` : `Montaje 3D hasta ${title}`} />
           )}
           {mode === "ilustracion" && stage.structure && (
             <p className={s.modelHint} role="status">El modelo de la estructura no pudo cargar. Selecciona Montaje 3D para volver a intentarlo.</p>
           )}
           {mode === "ilustracion" && !stage.structure && (
-            <HouseStage assembled={stage.assembled} view={view} scale={scale} lit={stage.lit} highlight={!stage.lit}
+            <HouseStage assembled={stage.assembled} view={view} scale={scale} lit={stage.lit} highlight={currentStep !== undefined} focus={focus}
               onPick={(pick) => onPick(partIdOf(pick))} label={`Ilustración de ${title}`} />
           )}
           {mode === "shield" && <ShieldBoard fit module={module} />}
           {mode === "pca" && <PcaChannelMap module={mapModule} />}
           {mode === "piezas" && <PartsStage onPick={onPick} />}
+          {connectionsPart && (
+            <section id="viewer-connections" tabIndex={-1} className={s.viewerConnections} aria-label={`Conexiones de ${PART_INFO[connectionsPart].name}`}>
+              <h3>{PART_INFO[connectionsPart].name}</h3>
+              <PartConnectionDetails id={connectionsPart} />
+            </section>
+          )}
         </div>
         <div className={s.canvasControls}>
           {selectedPart && <strong className={s.viewerPart} role="status">{selectedPart.name}</strong>}
@@ -117,7 +130,6 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
               <select value={showComponents ? "con" : "sin"} onChange={(event) => {
                 setShowComponents(event.target.value === "con");
                 setStructureSelection(undefined);
-                setStructureSeparated(false);
               }}>
                 <option value="sin">Solo estructura</option>
                 <option value="con">Con sensores y módulos</option>
@@ -129,7 +141,7 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
               <span className="visually-hidden">Pieza de la estructura</span>
               <select value={activeStructure?.path ?? ""} onChange={(event) => {
                 const path = event.target.value;
-                pickStructure(path ? { path } : undefined);
+                setStructureSelection(path ? { path } : undefined);
               }}>
                 <option value="">{recommended ? "Piezas de esta etapa" : "Ver toda la estructura"}</option>
                 {EXTERNAL_PARTS.filter(({ path }) => structurePaths?.includes(path)).map(({ path, label }) => <option key={path} value={path}>{label}</option>)}
@@ -138,15 +150,8 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
           )}
           {mode === "montaje" && showComponents && structurePaths?.some((path) => path === CASA_PART_NODES.rfid?.[0]) &&
             RFID_ACCESSORIES.map((model) => <CadModelButton key={model.id} model={model} label={model.label} />)}
-          {mode === "montaje" && (canSeparate || structurePart) && (
-            <button type="button" className={s.tool} onClick={() => {
-              if (structurePart) setStructureSeparated(!separated);
-              else setInstalledPart(separated ? focus : undefined);
-            }}>
-              {separated ? "Ver en su sitio" : "Separar pieza"}
-            </button>
-          )}
-          {(home || module || mode !== "montaje") && <label>
+          {connectionsPart && <button type="button" className={s.tool} onClick={onCloseConnections}>Cerrar conexiones</button>}
+          {!connectionsPart && (home || module || mode !== "montaje") && <label>
             <span className="visually-hidden">Vista del montaje</span>
             <select value={mode} onChange={(event) => selectMode(event.target.value as ViewMode)}>
               <option value="montaje">Montaje 3D</option>
@@ -156,9 +161,19 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
               {(usesPcaChannelMap(mapModule) || mode === "pca") && <option value="pca">Mapa del PCA9685</option>}
             </select>
           </label>}
-          {!separated && (mode === "montaje" || mode === "ilustracion") && (
-            <button type="button" className={s.tool} onClick={() => setDisplay({ ...current, flipped: !flipped })}>
-              {home ? (flipped ? "Ver fachada" : "Ver parte trasera") : (flipped ? "Vista inicial" : "Vista opuesta")}
+          {mode === "montaje" && canCloseup && (
+            <button type="button" className={s.tool} onClick={() => setCameraOverride({ ...camera, closeup: !closeup })}>
+              {closeup ? "Ver conjunto" : "Acercar pieza"}
+            </button>
+          )}
+          {mode === "montaje" && canLookBelow && (
+            <button type="button" className={s.tool} onClick={() => setCameraOverride({ ...camera, below: !camera.below })}>
+              {camera.below ? "Ver desde arriba" : "Ver debajo de la base"}
+            </button>
+          )}
+          {(mode === "montaje" || mode === "ilustracion") && (
+            <button type="button" className={s.tool} onClick={() => setCameraOverride({ ...camera, flipped: !flipped })}>
+              {home && !(mode === "montaje" && closeup) ? (flipped ? "Ver fachada" : "Ver parte trasera") : (flipped ? "Vista inicial" : "Vista opuesta")}
             </button>
           )}
           {mode === "montaje" && !stage.structure && modelStatus === "loading" && slowLoad && (

@@ -56,7 +56,7 @@ export function casaStepOf(path: string): number | undefined {
   return undefined;
 }
 
-/** Nodos de cada pieza del kit (módulo y su cable) para resaltarla y acercar la cámara. */
+/** Nodos de cada pieza del kit (módulo y su cable) para resaltarla en el visor. */
 export const CASA_PART_NODES: Record<string, readonly string[]> = {
   servo: ["Electronica/A - Electronica/AR0071 - Servomotor SG90 RC 9g", "Cableado/A - Cableado/Servo"],
   neo: [

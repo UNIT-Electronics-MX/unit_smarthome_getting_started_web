@@ -21,5 +21,6 @@
   font: 600 .8125rem/1 var(--font-body, system-ui); cursor: pointer;
 }
 .fullscreen:hover, .fullscreen:focus-visible { background: #111827; border-color: #93a4b8; }
+.fullscreen[data-inline] { position: static; }
 .fullscreen svg { inline-size: 18px; block-size: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-@media (max-width: 640px) { .fullscreen span { display: none; } }
+@media (max-width: 640px) { .fullscreen:not([data-inline]) span { display: none; } }

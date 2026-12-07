@@ -14,6 +14,7 @@
   color: var(--ink);
   box-shadow: var(--shadow-l);
 }
+.dialog[data-wide] { inline-size: min(1360px, calc(100% - 2 * var(--gutter))); }
 .dialog::backdrop { background: rgb(9 14 27 / .72); }
 .frame { display: grid; grid-template-rows: auto minmax(0, 1fr); max-block-size: var(--dialog-available-height); }
 .header {

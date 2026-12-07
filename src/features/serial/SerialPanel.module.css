@@ -293,7 +293,6 @@
 
 .connectionOptions {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 25rem), 1fr));
   gap: 0.5rem;
 }
 
@@ -311,6 +310,10 @@
 .connectionOption p {
   font-size: 0.9rem;
 }
+.connectionOption summary { cursor: pointer; font-weight: 600; }
+.wifiSetup { display: grid; gap: 8px; margin-block-start: 8px; }
+.wifiPrograms { display: grid; gap: 8px; margin: 0; padding-inline-start: 22px; }
+.wifiPrograms li > * + * { margin-block-start: 4px; }
 
 .views {
   display: flex;

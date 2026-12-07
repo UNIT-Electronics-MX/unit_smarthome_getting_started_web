@@ -67,17 +67,17 @@ export const STRUCTURE_COMPONENTS = [
 ];
 
 type StructurePartId = (typeof STRUCTURE_PARTS)[number]["id"];
-type AssemblyEntry = { piece: StructurePartId; title?: string; instruction: string; back?: boolean; below?: boolean };
+type AssemblyEntry = { piece: StructurePartId; title?: string; instruction: string; back?: boolean };
 
 const ORDER: readonly AssemblyEntry[] = [
-  { piece: "C", instruction: "Presenta el panel C con la abertura de la puerta hacia el frente." },
+  { piece: "A", instruction: "Coloca la base A en la mesa y orienta el lado de la puerta hacia el frente." },
+  { piece: "servoBase", instruction: "Fija el soporte impreso del servomotor sobre la base A, junto al lugar de la puerta. Monta el servo con el eje centrado y deja el brazo suelto." },
+  { piece: "feet", title: "Regatones (4)", instruction: "Fija un regatón debajo de cada esquina de la base A." },
+  { piece: "door", instruction: "Instala la puerta en la base A antes de colocar los laterales." },
+  { piece: "C", instruction: "Presenta el panel C sobre la base A. Alinea la abertura del frente con la puerta." },
   { piece: "D", instruction: "Une el lateral D al lado derecho del frente C." },
   { piece: "E", instruction: "Une el lateral E al lado izquierdo del frente C.", back: true },
-  { piece: "Q", instruction: "Encaja la pared intermedia Q entre los laterales D y E para completar el conjunto.", back: true },
-  { piece: "A", instruction: "Monta el conjunto C, D, E y Q sobre la base A. Alinea las ranuras y fija el conjunto con los tornillos de la base." },
-  { piece: "feet", title: "Regatones (4)", instruction: "Fija un regatón bajo cada esquina de la base.", below: true },
-  { piece: "servoBase", instruction: "Fija la base impresa del servomotor junto a la abertura de la puerta." },
-  { piece: "door", instruction: "Instala la puerta. Deja el brazo del servo suelto hasta centrarlo." },
+  { piece: "Q", instruction: "Encaja la pared intermedia Q entre D y E. Alinea las ranuras y fija el conjunto de paredes a la base A. Deja acceso al interior para las conexiones.", back: true },
   { piece: "anchorJ", instruction: "Fija el anclaje impreso sobre la puerta, en el frente C." },
   { piece: "J", instruction: "Coloca el techo J sobre su anclaje." },
   { piece: "H", title: "H · Laterales del balcón (2)", instruction: "Presenta un lateral H a cada lado del balcón." },
@@ -99,10 +99,10 @@ const ORDER: readonly AssemblyEntry[] = [
 ];
 
 const assembledPaths: string[] = [];
-export const STRUCTURE_ASSEMBLY = ORDER.map(({ piece, title, instruction, back, below }) => {
+export const STRUCTURE_ASSEMBLY = ORDER.map(({ piece, title, instruction, back }) => {
   const part = STRUCTURE_PARTS.find(({ id }) => id === piece)!;
   // El GLB muestra las llaves juntas, sin los cuatro grupos del instructivo.
   const path = piece === "keys" ? undefined : part.path;
   if (path) assembledPaths.push(path);
-  return { label: title ?? part.label, instruction, path, selection: path ? { path } : undefined, paths: [...assembledPaths], back, below };
+  return { label: title ?? part.label, instruction, path, selection: path ? { path } : undefined, paths: [...assembledPaths], back };
 });

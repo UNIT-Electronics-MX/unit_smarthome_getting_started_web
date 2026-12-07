@@ -3,6 +3,7 @@ import { DiagramViewport, type DiagramScale } from "@/ui/DiagramViewport";
 import { Board } from "./Board";
 import { PIECES, type Decal, type Pick, type Piece } from "./house";
 import { facePoints, faceLight, faceFrame, faceMatrix, moved, paintOrder, project, shade, type Box, type FaceId, type Vec, type View } from "./iso";
+import { partIdOf, type PartId } from "./steps";
 import s from "./HouseStage.module.css";
 
 const FACES: FaceId[] = ["+x", "-x", "+y", "-y", "+z"];
@@ -49,12 +50,13 @@ interface Props {
   lit?: boolean;
   /** Resalta las piezas del paso actual. */
   highlight?: boolean;
+  focus?: PartId;
   onPick?: (pick: Pick) => void;
   onHover?: (label: string | undefined) => void;
   label: string;
 }
 
-export function HouseStage({ assembled, view, scale, lit = false, highlight = true, onPick, onHover, label }: Props) {
+export function HouseStage({ assembled, view, scale, lit = false, highlight = true, focus, onPick, onHover, label }: Props) {
   const shadowId = useId();
   const glowId = useId();
   const placed = useMemo(() => {
@@ -66,6 +68,7 @@ export function HouseStage({ assembled, view, scale, lit = false, highlight = tr
   const pieces = useMemo(() => paintOrder(placed, view), [placed, view]);
   const { viewBox, aspect } = useMemo(() => frameOf(placed, view), [placed, view]);
   const last = assembled.at(-1);
+  const showContrast = focus !== undefined || highlight;
 
   const [sx, sy] = project([10, 8, -0.7], view);
 
@@ -80,8 +83,8 @@ export function HouseStage({ assembled, view, scale, lit = false, highlight = tr
       </defs>
       {assembled.includes(2) && <ellipse cx={sx} cy={sy + 1.4} rx={19} ry={6} fill={`url(#${shadowId})`} />}
       {pieces.map(({ piece, box, floating }) => {
-        const fresh = highlight && piece.step === last;
         const pick = piece.pick;
+        const selected = focus ? !!pick && partIdOf(pick) === focus : highlight && piece.step === last;
         const interactive = pick && onPick ? {
           role: "button", tabIndex: 0, "aria-label": `${piece.label}: ver detalles`,
           onClick: () => onPick(pick),
@@ -89,15 +92,15 @@ export function HouseStage({ assembled, view, scale, lit = false, highlight = tr
           onPointerEnter: () => onHover?.(piece.label), onPointerLeave: () => onHover?.(undefined),
         } : {};
         return (
-          <g key={`${piece.id}-${view}`} className={`${s.piece} ${fresh ? s.fresh : ""} ${floating ? s.floating : ""} ${pick ? s.pickable : ""}`} {...interactive}>
+          <g key={`${piece.id}-${view}`} className={`${s.piece} ${floating ? s.floating : ""} ${pick ? s.pickable : ""}`} {...interactive}>
             {FACES.map((face) => {
               const light = faceLight(face, view);
               if (light === undefined) return null;
               return (
                 <g key={face}>
-                  <polygon points={facePoints(box, face, view)} fill={shade(piece.color, light)} stroke={shade(piece.color, 0.5)} className={s.face} />
+                  <polygon points={facePoints(box, face, view)} fill={shade(piece.color, light)} stroke={shade(piece.color, 0.5)} className={s.face} data-highlighted={selected || undefined} data-context={(showContrast && !selected) || undefined} />
                   {piece.decals?.filter((d) => d.face === face).map((d, i) => (
-                    <g key={i} transform={faceMatrix(box, face, view)}>
+                    <g key={i} transform={faceMatrix(box, face, view)} data-context={(showContrast && !(focus && d.pick ? partIdOf(d.pick) === focus : selected)) || undefined}>
                       <DecalArt decal={d} piece={piece} lit={lit} glowId={glowId} onPick={onPick} onHover={onHover} />
                     </g>
                   ))}

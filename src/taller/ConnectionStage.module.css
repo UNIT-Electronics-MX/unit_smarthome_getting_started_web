@@ -61,9 +61,28 @@
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
 .quickPick { padding: 9px 12px; border-block-end: 1px solid var(--line); }
+.mapLayout { display: grid; grid-template-rows: minmax(0, 1fr); min-inline-size: 0; min-block-size: 0; }
+.mapLayout[data-photo] { grid-template-rows: auto minmax(0, 1fr); }
+.modulePhoto {
+  --thumbnail-height: 76px;
+  display: grid; grid-template-columns: 82px minmax(0, 1fr); align-items: center; gap: 8px;
+  min-inline-size: 0; margin: 10px 12px 0; padding: 8px;
+  border: 1px solid var(--line); border-radius: 8px; background: var(--tile);
+}
+.modulePhoto figcaption { display: grid; gap: 4px; font-size: .875rem; }
+.modulePhoto figcaption span { color: var(--muted); }
 .diagramPane .map { overflow: auto; padding: 10px 12px 6px; }
 .diagramPane > .module { border: 0; }
 
+@media (min-width: 980px) {
+  .mapLayout[data-photo] { grid-template: minmax(0, 1fr) / minmax(0, 1fr) clamp(140px, 16vw, 185px); }
+  .mapLayout[data-photo] > .map { grid-area: 1 / 1; }
+  .modulePhoto {
+    --thumbnail-height: 125px;
+    grid-area: 1 / 2; grid-template-columns: minmax(0, 1fr); align-self: start;
+    margin-inline-start: 0;
+  }
+}
 @media (max-width: 979px) {
   .diagramPane .map { min-block-size: 360px; }
 }
