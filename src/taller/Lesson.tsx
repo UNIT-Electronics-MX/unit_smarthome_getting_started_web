@@ -1,4 +1,5 @@
-import { CHECKLIST_NOTE, FIRMWARE, FUTURE_MODULES, NEEDS, RULES, SERVO, SERVO_CENTERING, SERVO_POWER_NOTE, SOLDERING_KITS, VALIDATE, type ModuleId } from "@/content/kit";
+import { FIRMWARE, FUTURE_MODULES, NEEDS, RULES, SERVO, SERVO_CENTERING, SERVO_POWER_NOTE, SOLDERING_KITS, VALIDATE, type ModuleId } from "@/content/kit";
+import { STRUCTURE_ASSEMBLY } from "@/content/physicalAssembly";
 import { partPhoto } from "@/content/partImages";
 import { TEST_AT_END } from "@/features/micropython/moduleChecks";
 import { assemblyImage, type AssemblyStep } from "@/features/assembly/assemblySteps";
@@ -16,6 +17,8 @@ const QUICK_PARTS = [
 
 interface Props {
   step: Step;
+  structureStep?: number;
+  onStructureStep: (index: number | undefined) => void;
   onPart: (id: PartId) => void;
   /** Abre el cableado (test=false) o la prueba USB (test=true) de un módulo. */
   onSelectModule: (id: ModuleId, test: boolean) => void;
@@ -63,12 +66,42 @@ function AssemblyReferences({ step }: { step: AssemblyStep }) {
   );
 }
 
-export function Lesson({ step, onPart, onSelectModule }: Props) {
+export function Lesson({ step, onPart, onSelectModule, structureStep, onStructureStep }: Props) {
   switch (step.id) {
-    case "estructura":
+    case "estructura": {
+      const current = structureStep === undefined ? undefined : STRUCTURE_ASSEMBLY[structureStep];
       return (
         <>
-          <p className={s.lead}>Toca un panel o soporte en el modelo para separarlo. También puedes elegirlo en el selector debajo del visor.</p>
+          <h2 className={s.h}>Orden recomendado de ensamble</h2>
+          {current && structureStep !== undefined ? (
+            <>
+              <p className={s.structureInstruction} aria-live="polite">
+                <strong>{structureStep + 1} de {STRUCTURE_ASSEMBLY.length} · {current.label}</strong>
+                {current.instruction}
+              </p>
+              {!current.path && <p className={s.note}>Consulta la cantidad en este paso. La vista completa muestra las llaves del modelo.</p>}
+              <div className={s.partActions}>
+                <button type="button" className={s.back} disabled={structureStep === 0} onClick={() => onStructureStep(structureStep - 1)}>Anterior</button>
+                {structureStep < STRUCTURE_ASSEMBLY.length - 1 ? (
+                  <button type="button" className={s.primary} onClick={() => onStructureStep(structureStep + 1)}>Siguiente pieza</button>
+                ) : (
+                  <button type="button" className={s.primary} onClick={() => onStructureStep(undefined)}>Ver ensamble completo</button>
+                )}
+              </div>
+            </>
+          ) : (
+            <button type="button" className={s.primary} onClick={() => onStructureStep(0)}>Empezar el ensamble</button>
+          )}
+          <label className={s.partPicker}>
+            <span>Etapa del ensamble</span>
+            <select value={structureStep ?? ""} onChange={(event) => {
+              onStructureStep(event.target.value === "" ? undefined : Number(event.target.value));
+            }}>
+              <option value="">Estructura completa</option>
+              {STRUCTURE_ASSEMBLY.map(({ label }, index) => <option key={index} value={index}>{index + 1}. {label}</option>)}
+            </select>
+          </label>
+          <p className={s.lead}>Toca una pieza del visor para separarla y ver cómo encaja.</p>
           <details className={s.details}>
             <summary>Piezas de la estructura</summary>
             <ul className={s.list}>
@@ -82,6 +115,7 @@ export function Lesson({ step, onPart, onSelectModule }: Props) {
           </details>
         </>
       );
+    }
     case "piezas":
       return (
         <>
@@ -106,7 +140,10 @@ export function Lesson({ step, onPart, onSelectModule }: Props) {
               {BENCH.map((id) => <option key={id} value={id}>{PART_INFO[id].name}</option>)}
             </select>
           </label>
-          <a className={s.primary} href="#paso/armado-8">Montar y conectar módulos</a>
+          <div className={s.partActions}>
+            <a className={s.primary} href="#paso/estructura">Ensamble 3D</a>
+            <a className={s.back} href="#paso/armado-8">Montar y conectar módulos</a>
+          </div>
           <p className={s.note}>Monta los módulos que tengas a mano y deja espacio para agregar los demás después.</p>
           <details className={s.details}>
             <summary>Herramientas y reglas de conexión</summary>
@@ -220,10 +257,8 @@ export function Lesson({ step, onPart, onSelectModule }: Props) {
     case "conexiones":
       return (
         <>
-          <p className={s.lead}>Deja la planta alta y el panel trasero B abiertos y mantén todo desenchufado mientras revisas los cables.</p>
-          <p>Elige un módulo instalado y compara sus cables con el mapa.</p>
-          <p className={s.note}>{CHECKLIST_NOTE}</p>
-          <Checklist readyText="Conexiones revisadas. Ya puedes cerrar la casa." />
+          <p className={s.lead}>Deja la casa abierta y desconecta el USB y el eliminador. Elige un módulo y compara sus cables con el mapa.</p>
+          <Checklist compact readyText="Conexiones revisadas. Ya puedes cerrar la casa." />
           <p className={s.note}>D0 y D1 quedan libres (enlace ESP32 ↔ RP2040). D2 y D3 son del bus I2C. <a href="#diagnostico">Conexiones delicadas</a></p>
           <Chips ids={["shield"]} onPart={onPart} />
         </>

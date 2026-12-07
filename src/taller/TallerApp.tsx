@@ -1,3 +1,4 @@
+import { TEST_AT_END } from "@/features/micropython/moduleChecks";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CASA_ALL_STEPS } from "@/content/casa";
 import { DELICATE, MODULES, REPO, SHOP, TROUBLE, WIKI, img, type ModuleId } from "@/content/kit";
@@ -45,11 +46,12 @@ const isModuleId = (value: string | undefined): value is ModuleId => MODULES.som
  */
 function stepRoute(id: string | undefined, sub?: string, item?: string): Route {
   const step = STEPS[stepIndex(id)]!;
+  if (step.stage.kind === "house" && step.stage.structure) return { kind: "step", step: step.id };
   if ((sub === "cableado" || sub === "prueba") && isModuleId(item)) {
-    return { kind: "step", step: step.id, panel: { module: item, test: sub === "prueba" } };
+    return { kind: "step", step: step.id, panel: { module: item, test: sub === "prueba" && (step.id === "enciende" || !TEST_AT_END.includes(item)) } };
   }
   const first = step.stage.kind === "house" ? step.assembly?.modules?.[0] : undefined;
-  if (sub === "usb" && first) return { kind: "step", step: step.id, panel: { module: first, test: true } };
+  if (sub === "usb" && first) return { kind: "step", step: step.id, panel: { module: first, test: step.id === "enciende" || !TEST_AT_END.includes(first) } };
   return { kind: "step", step: step.id, part: isPartId(sub) ? sub : undefined, usb: sub === "usb" };
 }
 
@@ -73,6 +75,7 @@ const panelHash = (id: string, panel: Panel) => `#paso/${id}/${panel.test ? "pru
 const hasOverlay = (r: Route) => r.kind === "step" && !!(r.part || r.panel || r.usb);
 
 export function TallerApp() {
+  const [structureStep, setStructureStep] = useState<number>();
   const [route, setRoute] = useState<Route>(readRoute);
   const [manifest, setManifest] = useState<FirmwareManifest | null>(null);
   const [assemblySelection, setAssemblySelection] = useState<{ view: string; module: ModuleId }>();
@@ -162,6 +165,7 @@ export function TallerApp() {
   const assemblyModule = selectedModule && PART_INFO[selectedModule].module;
   const showWiring = step.stage.kind === "house" && !part && !!panel;
   const showTest = !!panel?.test;
+  const canTest = selectedModule && (stepId === "enciende" || !TEST_AT_END.includes(selectedModule));
   /** Abre el cableado o la prueba de un módulo del paso; queda en la URL. */
   const openModule = (module: ModuleId, test: boolean) => {
     setAssemblySelection({ view: stepId, module });
@@ -201,9 +205,8 @@ export function TallerApp() {
         { id: "diagrama", label: "Diagrama", content: <ReferenceStage images={stage.images} /> },
       ]} />
     ) : <ReferenceStage key={stepId} images={stage.images} />; break;
-    case "shield": stageView = <ConnectionStage key={stepId} selected={shieldModule} onSelect={selectShieldModule} onPart={openPart} manifest={manifest}
-      openTest={usb || !!panel?.test} />; break;
-    case "house": stageView = <AssemblyStage stepId={stepId} stage={stage} title={step.title} focus={part} moduleId={selectedModule} onPick={openPart} />; break;
+    case "shield": stageView = <ConnectionStage key={stepId} selected={shieldModule} onSelect={selectShieldModule} onPart={openPart} />; break;
+    case "house": stageView = <AssemblyStage stepId={stepId} structureStep={structureStep} stage={stage} title={step.title} focus={part} moduleId={selectedModule} onPick={openPart} />; break;
   }
 
   return (
@@ -277,7 +280,7 @@ export function TallerApp() {
                 {overview && !part && <ResumeCard last={lastStep} done={progress.done} />}
                 {part
                   ? <PartView key={part} id={part} currentStep={stepId} onBack={closeOverlay} />
-                  : <Lesson key={stepId} step={step} onPart={openPart} onSelectModule={openModule} />}
+                  : <Lesson key={stepId} step={step} structureStep={structureStep} onStructureStep={setStructureStep} onPart={openPart} onSelectModule={openModule} />}
                 {usb && guidedTest && (
                   <div className={s.lessonUsb} ref={lessonUsbRef}>
                     <div className={s.benchConnect} ref={setUsbButtonTarget} />
@@ -304,8 +307,8 @@ export function TallerApp() {
                   <span className="visually-hidden">Ir al paso</span>
                   <select value={stepId} onChange={(event) => go(stepHash(event.target.value))}>
                     <optgroup label="Vistas de la Smart Home">
-                      <option value="piezas">Explora la Smart Home</option>
-                      <option value="estructura">Estructura</option>
+                      <option value="piezas">Módulos y pruebas</option>
+                      <option value="estructura">Ensamble 3D</option>
                     </optgroup>
                     <optgroup label="Programa, módulos y conexiones">
                       {GUIDE.map((item, i) => (
@@ -323,8 +326,8 @@ export function TallerApp() {
           {showWiring && assemblyModule && (
             <ManualDialog title={`${assemblyModule.name} · ${step.title}`} onClose={closeOverlay}>
               <ConnectionPanel module={assemblyModule} onPart={(id) => swap(stepHash(stepId, id))}
-                code={<MicroPythonPage manifest={null} view="programas" module={assemblyModule.id} visible={showTest}
-                  onShowWiring={() => swap(panelHash(stepId, { module: assemblyModule.id, test: false }))} />}
+                code={canTest ? <MicroPythonPage manifest={null} view="programas" module={assemblyModule.id} visible={showTest}
+                  onShowWiring={() => swap(panelHash(stepId, { module: assemblyModule.id, test: false }))} /> : undefined}
                 codeVisible={showTest} onCodeChange={(test) => swap(panelHash(stepId, { module: assemblyModule.id, test }))} />
             </ManualDialog>
           )}

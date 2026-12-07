@@ -238,7 +238,11 @@
   .app[data-monitor] .nav a { white-space: nowrap; }
 }
 
-[data-stage="shield"] .stage { align-content: start; overflow-y: auto; }
+.bench[data-stage="shield"] { background: #edf1f3; }
+[data-stage="shield"] .stage { align-content: stretch; overflow-y: auto; }
+@media (max-width: 979px) {
+  [data-stage="shield"] .stage { align-content: start; }
+}
 
 .programStage {
   display: grid; grid-template-columns: minmax(0, .95fr) minmax(0, 1.05fr);

@@ -296,7 +296,7 @@ function applyStructureView(
 
 export type ModelStatus = "loading" | "ready" | "error";
 
-export function Casa3D({ assembled, current, focus = [], back, label, onPick, onStatus, compact = false, structure, structureSelection, onPickStructure, separated = false }: {
+export function Casa3D({ assembled, current, focus = [], back, label, onPick, onStatus, compact = false, structure, structureSelection, onPickStructure, structureBelow = false, separated = false }: {
   assembled: readonly number[];
   /** Paso cuyas piezas se resaltan en amarillo; undefined para no resaltar. */
   current?: number;
@@ -310,6 +310,7 @@ export function Casa3D({ assembled, current, focus = [], back, label, onPick, on
   separated?: boolean;
   structure?: readonly string[];
   structureSelection?: StructureSelection;
+  structureBelow?: boolean;
   onPickStructure?: (selection: StructureSelection) => void;
 }) {
   const ref = useRef<HTMLElement>(null);
@@ -320,7 +321,7 @@ export function Casa3D({ assembled, current, focus = [], back, label, onPick, on
   const [partial, setPartial] = useState(true);
   const [target, setTarget] = useState<CameraTarget>();
   const theta = (target?.theta ?? FRONT_AZIMUTH) + (back ? 180 : 0);
-  const inclination = CAMERA_INCLINATION;
+  const inclination = structureBelow ? 108 : CAMERA_INCLINATION;
   const distance = target?.radius ?? (target && (structure ? target.size * 3 : Math.min(Math.max(target.size * 2.6, 0.17), 0.36)));
   const orbit = `${theta}deg ${inclination}deg ${distance ? `${distance.toFixed(3)}m` : "auto"}`;
   const cameraTarget = target ? target.center.map((v) => `${v.toFixed(4)}m`).join(" ") : "auto auto auto";

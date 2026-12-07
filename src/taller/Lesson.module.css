@@ -128,3 +128,8 @@
   font: 600 .82rem/1 var(--font-body); white-space: nowrap; text-decoration: none;
 }
 .moduleLater:hover { border-style: solid; }
+
+.structureInstruction {
+  display: grid; gap: 5px; margin: 8px 0 0; padding: 10px 12px;
+  background: var(--tile); border: 1px solid var(--line); border-radius: 8px;
+}

@@ -36,9 +36,9 @@ const buildOrder = ASSEMBLY_STEPS;
 const houseSteps = buildOrder.map(({ id }) => Number(id));
 
 export const STEPS: Step[] = [
-  { id: "piezas", phase: "Prepara", title: "Explora la Smart Home", stage: { kind: "house", assembled: houseSteps, view: "front", lit: true } },
+  { id: "piezas", phase: "Prepara", title: "Módulos y pruebas", stage: { kind: "house", assembled: houseSteps, view: "front", lit: true } },
   {
-    id: "estructura", phase: "Prepara", title: "Estructura sin sensores",
+    id: "estructura", phase: "Prepara", title: "Ensamble 3D",
     stage: { kind: "house", assembled: [], view: "front", structure: STRUCTURE_PATHS },
   },
   { id: "programa", phase: "Prepara", title: "Carga el programa", stage: { kind: "board" } },

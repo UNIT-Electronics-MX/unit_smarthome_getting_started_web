@@ -1,6 +1,6 @@
 .stage {
   display: grid;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto minmax(0, 1fr);
   gap: 10px;
   min-block-size: 0;
   min-inline-size: 0;
@@ -18,13 +18,6 @@
 }
 .views { display: inline-flex; gap: 6px; margin-inline-start: auto; }
 .views [aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
-.panes {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  align-items: start;
-  gap: 12px;
-  min-block-size: 0;
-}
 .map { display: grid; min-block-size: 0; min-inline-size: 0; }
 .module {
   display: grid;
@@ -44,10 +37,6 @@
 .note { color: var(--muted); }
 .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 10px; border-block-start: 1px solid var(--line); }
 
-@media (max-width: 640px) {
-  .map { block-size: clamp(325px, 105vw, 460px); }
-}
-
 .physicalPinout { display: grid; gap: 8px; margin: 0; }
 .physicalPinout > svg { inline-size: 100%; block-size: auto; }
 .physicalPinout figcaption { color: var(--muted); font-size: .875rem; }
@@ -61,23 +50,22 @@
 
 .servoConnection { --servo-gnd: light-dark(#80512e, #d5a57e); }
 
-.stageTools, .quickPick, .diagramHead {
+.stageTools, .quickPick {
   display: flex; align-items: center; flex-wrap: wrap; gap: 8px;
 }
-.stageTools, .diagramHead { justify-content: space-between; }
+.stageTools { justify-content: space-between; }
 .stageTools .picker select { inline-size: min(100%, 240px); }
 .quickPick [aria-pressed="true"] { border-color: var(--navy); font-weight: 700; }
 .diagramPane {
-  display: grid; align-content: start; min-inline-size: 0;
+  display: grid; grid-template-rows: auto minmax(0, 1fr); min-inline-size: 0; min-block-size: 0;
   border: 1px solid var(--line); border-radius: 12px; background: var(--surface);
 }
-.diagramHead { padding: 8px 10px; border-block-end: 1px solid var(--line); }
-.diagramHead h3 { margin: 0; font: 700 1rem/1.2 var(--font-head); }
-.diagramPane .map { min-block-size: 340px; }
+.quickPick { padding: 9px 12px; border-block-end: 1px solid var(--line); }
+.diagramPane .map { overflow: auto; padding: 10px 12px 6px; }
 .diagramPane > .module { border: 0; }
 
-
-.optionalTest { display: grid; justify-items: start; gap: 8px; min-inline-size: 0; }
-.optionalTest > div { inline-size: 100%; }
+@media (max-width: 979px) {
+  .diagramPane .map { min-block-size: 360px; }
+}
 
 .pins[hidden], .actions[hidden] { display: none; }

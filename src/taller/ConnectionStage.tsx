@@ -1,5 +1,3 @@
-import type { FirmwareManifest } from "@/features/flasher/manifest";
-import { MicroPythonPage } from "@/features/micropython/MicroPythonPage";
 import { useId, useState, type ReactNode } from "react";
 import { MODULES, moduleAtShieldRow, SHIELD_ROWS, type ModuleId, type ModuleInfo } from "@/content/kit";
 import { PcaInputWiring, PinoutDetail } from "@/features/pinmap/PinoutDetail";
@@ -20,17 +18,14 @@ const DESTINATIONS = [
 ] as const;
 const usedRows = SHIELD_ROWS.filter(({ pin }) => moduleAtShieldRow(pin)).map(({ pin }) => pin);
 
-export function ConnectionStage({ selected, onSelect, onPart, manifest, openTest }: {
+export function ConnectionStage({ selected, onSelect, onPart }: {
   selected: ModuleId;
-  manifest: FirmwareManifest | null;
-  openTest?: boolean;
   onSelect: (id: ModuleId) => void;
   onPart: (id: ModuleId) => void;
 }) {
   const module = MODULES.find(({ id }) => id === selected)!;
   const pcaMap = usesPcaChannelMap(selected);
   const [showPinout, setShowPinout] = useState(false);
-  const [showTest, setShowTest] = useState(openTest);
 
   return (
     <div className={s.stage}>
@@ -48,38 +43,27 @@ export function ConnectionStage({ selected, onSelect, onPart, manifest, openTest
             ))}
           </select>
         </label>
-        <div className={s.quickPick} role="group" aria-label="Conexiones del servo">
+        <div className={s.views} role="group" aria-label="Vista de conexiones">
+          <button type="button" className={buttons.button} aria-pressed={!showPinout} onClick={() => setShowPinout(false)}>Mapa</button>
+          <button type="button" className={buttons.button} aria-pressed={showPinout} onClick={() => setShowPinout(true)}>Cableado</button>
+        </div>
+      </div>
+
+      <section className={s.diagramPane} aria-label={`Conexiones de ${module.name}`}>
+        <div className={s.quickPick} role="group" aria-label="Atajos de conexión">
           <button type="button" className={buttons.button} aria-pressed={!pcaMap} onClick={() => { setShowPinout(false); if (pcaMap) onSelect("ldr"); }}>Sensor Shield</button>
           <button type="button" className={buttons.button} aria-pressed={selected === "pca"} onClick={() => { setShowPinout(false); onSelect("pca"); }}>PCA9685</button>
           <button type="button" className={buttons.button} aria-pressed={selected === "servo"} onClick={() => { setShowPinout(false); onSelect("servo"); }}>Servo CH0</button>
         </div>
-      </div>
-
-      <div className={s.panes}>
-        <section className={s.diagramPane} aria-label={`Conexiones de ${module.name}`}>
-          <div className={s.diagramHead}>
-            <h3>{module.name}</h3>
-            <div className={s.views} role="group" aria-label="Vista de conexiones">
-              <button type="button" className={buttons.button} aria-pressed={!showPinout} onClick={() => setShowPinout(false)}>Mapa</button>
-              <button type="button" className={buttons.button} aria-pressed={showPinout} onClick={() => setShowPinout(true)}>Cableado</button>
-            </div>
-          </div>
-          {showPinout
-            ? <ConnectionPanel module={module} onPart={onPart} />
-            : <div className={s.map}>
-                {pcaMap ? <PcaChannelMap module={selected} /> : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
-                  const next = moduleAtShieldRow(row);
-                  if (next) onSelect(next.id);
-                }} />}
-              </div>}
-        </section>
-        <section className={s.optionalTest} aria-label="Pruebas USB">
-          <button type="button" className={buttons.button} aria-expanded={showTest} onClick={() => setShowTest((open) => !open)}>
-            {showTest ? "Ocultar prueba" : "Probar el módulo"}
-          </button>
-          {showTest && <MicroPythonPage manifest={manifest} view="programas" module={selected} onShowWiring={() => { setShowTest(false); setShowPinout(true); }} />}
-        </section>
-      </div>
+        {showPinout
+          ? <ConnectionPanel module={module} onPart={onPart} />
+          : <div className={s.map}>
+              {pcaMap ? <PcaChannelMap module={selected} /> : <ShieldBoard fit module={module} usedRows={usedRows} onPickRow={(row) => {
+                const next = moduleAtShieldRow(row);
+                if (next) onSelect(next.id);
+              }} />}
+            </div>}
+      </section>
     </div>
   );
 }

@@ -7,7 +7,7 @@ import { HubConnection } from "@/features/assembly/AssemblyConnections";
 import { CadModelButton } from "@/features/cad/CadBrowser";
 import { PcaInputWiring } from "@/features/pinmap/PinoutDetail";
 import { WiringDiagram } from "@/features/pinmap/WiringDiagram";
-import { MicroPythonPage } from "@/features/micropython/MicroPythonPage";
+import { TEST_AT_END } from "@/features/micropython/moduleChecks";
 import { ManualDialog } from "@/ui/ManualDialog";
 import { ExpandableImage } from "@/ui/ExpandableImage";
 import { Casa3D } from "./Casa3D";
@@ -17,11 +17,10 @@ import s from "./Lesson.module.css";
 
 /** Ficha de una pieza: reemplaza la lección mientras está abierta (Atrás o Esc regresa). */
 export function PartView({ id, currentStep, onBack }: { id: PartId; currentStep: string; onBack: () => void }) {
-  const [showTest, setShowTest] = useState(false);
   const [showConnections, setShowConnections] = useState(false);
   const part = PART_INFO[id];
   const module = part.module;
-  const testModule = module?.id ?? (id === "hub" ? "pca" : undefined);
+  const testAtEnd = module && TEST_AT_END.includes(module.id);
   const model = module && CAD_MODELS.find(({ id }) => id === COMPONENT_CAD[module.id]);
   const photo = partPhoto(part.art) ?? partImage(part.art)?.src;
   const extra = id === "shield"
@@ -50,10 +49,11 @@ export function PartView({ id, currentStep, onBack }: { id: PartId; currentStep:
       {id === "hub" && <p>Enchufa un periférico I2C que tengas a mano y ejecuta el escaneo. Busca 0x3C para la OLED, 0x38 para el AHT10 o 0x40 para el PCA9685.</p>}
       {id === "dualmcu" && <p>Con MicroPython instalado, conecta la placa por USB y ejecuta «Hola, Smart Home». La consola debe mostrar tres líneas.</p>}
       {id === "shield" && <p>Con el Shield adaptado, verifica con un multímetro que V dé 3.3 V respecto a G antes de conectar un módulo.</p>}
-      {(testModule || id === "dualmcu") && (
+      {(module || id === "dualmcu" || id === "hub") && (
         <div className={s.partActions}>
-          <a className={s.primary} href={`#codigo/${id}`}>Editar y probar código</a>
-          {testModule && <button className={s.back} type="button" aria-haspopup="dialog" onClick={() => setShowTest(true)}>Probar el módulo</button>}
+          {testAtEnd
+            ? <a className={s.primary} href="#paso/enciende">Ir al primer encendido</a>
+            : <a className={s.primary} href={`#codigo/${id}`}>Editar y probar código</a>}
         </div>
       )}
       {id === "shield" && <a className={s.primary} href="#paso/shield-3v3">Ver cómo verificar el Shield</a>}
@@ -78,15 +78,6 @@ export function PartView({ id, currentStep, onBack }: { id: PartId; currentStep:
           </div>
         </ManualDialog>
       )}
-      {showTest && testModule && (
-        <ManualDialog title={`Prueba de ${part.name}`} onClose={() => setShowTest(false)}>
-          {module?.danger && <p className={s.warn}>{module.danger}</p>}
-          {id === "motor" && <p className={s.warn}>El ventilador se prueba con la casa terminada: conecta el eliminador de 12 V y el USB al mismo tiempo, o la placa se reiniciará.</p>}
-          <MicroPythonPage manifest={null} view="programas" module={testModule}
-            onShowWiring={() => { setShowTest(false); setShowConnections(true); }} />
-        </ManualDialog>
-      )}
-
     </>
   );
 }

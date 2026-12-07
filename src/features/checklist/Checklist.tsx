@@ -10,7 +10,7 @@ function load(): boolean[] {
   } catch { return CHECKLIST.map(() => false); }
 }
 
-export function Checklist({ readyText = "Todo revisado. Ya puedes conectar el eliminador." }: { readyText?: string }) {
+export function Checklist({ readyText = "Todo revisado. Ya puedes conectar el eliminador.", compact = false }: { readyText?: string; compact?: boolean }) {
   const [done, setDone] = useState<boolean[]>(load);
   const toggle = (i: number) => {
     const next = done.map((d, j) => (j === i ? !d : d));
@@ -19,8 +19,14 @@ export function Checklist({ readyText = "Todo revisado. Ya puedes conectar el el
   };
   const count = done.filter(Boolean).length;
   const ready = count === CHECKLIST.length;
+  const status = (
+    <p className={ready ? s.ready : s.pending} aria-live="polite">
+      {ready ? readyText : compact ? `${count} de ${CHECKLIST.length} revisados` : `${count} de ${CHECKLIST.length} revisados. No enchufes hasta completar la lista.`}
+    </p>
+  );
   return (
-    <div className={s.box}>
+    <div className={s.box} data-compact={compact || undefined}>
+      {compact && status}
       <ul className={s.list}>
         {CHECKLIST.map((item, i) => (
           <li key={item}>
@@ -31,9 +37,7 @@ export function Checklist({ readyText = "Todo revisado. Ya puedes conectar el el
           </li>
         ))}
       </ul>
-      <p className={ready ? s.ready : s.pending} aria-live="polite">
-        {ready ? readyText : `${count} de ${CHECKLIST.length} revisados. No enchufes hasta completar la lista.`}
-      </p>
+      {!compact && status}
     </div>
   );
 }
