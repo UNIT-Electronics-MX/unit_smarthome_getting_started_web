@@ -34,6 +34,11 @@ export class Repl {
   private closed = false;
   /** El programa de la placa corre por su cuenta y todo lo recibido es texto para la consola. */
   private free = false;
+  /** Cola de operaciones: la placa atiende una sola a la vez, aunque la pidan varios paneles. */
+  private queue: Promise<unknown> = Promise.resolve();
+  private active?: Promise<unknown>;
+  /** Hay un programa de `run` corriendo; `stop` lo interrumpe. */
+  running = false;
 
   constructor(port: ReplPort, onText: (text: string) => void, onClose: () => void) {
     this.port = port;
@@ -142,19 +147,57 @@ export class Repl {
     return output;
   }
 
-  /** Ejecuta un programa sin guardarlo. Termina cuando acaba el programa o al llamar a `stop`. */
-  async run(code: string) {
-    if (this.free) await this.enter();
-    await this.exec(code.replace(/\r\n/g, "\n"), true);
+  /** Espera su turno y ejecuta `action` sin que otra operación se cruce con ella. */
+  private exclusive<T>(action: () => Promise<T>): Promise<T> {
+    const result = this.queue.then(() => {
+      this.active = result;
+      return action();
+    }, () => {
+      this.active = result;
+      return action();
+    });
+    this.queue = result.catch(() => {});
+    return result;
   }
 
+  /** Ejecuta un programa sin guardarlo. Termina cuando acaba el programa o al llamar a `stop`. */
+  run(code: string) {
+    return this.exclusive(async () => {
+      if (this.free) await this.enter();
+      this.running = true;
+      try {
+        await this.exec(code.replace(/\r\n/g, "\n"), true);
+      } finally {
+        this.running = false;
+      }
+    });
+  }
+
+  /** Ejecuta código corto y devuelve lo que imprime. */
+  query(code: string) {
+    return this.exclusive(async () => {
+      if (this.free) await this.enter();
+      return this.exec(code);
+    });
+  }
+
+  /** Interrumpe el programa en curso y espera a que la placa quede libre. */
   async stop() {
-    if (this.free) await this.enter();
-    else await this.write("\x03");
+    if (this.running) {
+      const current = this.active;
+      await this.write("\x03");
+      await current?.catch(() => {});
+      return;
+    }
+    await this.exclusive(async () => { if (this.free) await this.enter(); });
   }
 
   /** Copia un archivo a la placa. Lo escribe aparte y lo renombra al final para no dejarlo a medias. */
-  async copy(name: string, bytes: Uint8Array, onProgress?: (written: number) => void) {
+  copy(name: string, bytes: Uint8Array, onProgress?: (written: number) => void) {
+    return this.exclusive(() => this.copyNow(name, bytes, onProgress));
+  }
+
+  private async copyNow(name: string, bytes: Uint8Array, onProgress?: (written: number) => void) {
     if (!/^[a-z_][a-z0-9_]*\.py$/i.test(name)) throw new Error("Nombre de archivo no válido.");
     if (this.free) await this.enter();
     await this.exec("import os,sys\nfrom binascii import a2b_base64 as _b\n_f=open('copia.tmp','wb')");
@@ -172,10 +215,12 @@ sys.modules.pop('${name.slice(0, -3)}',None)`);
   }
 
   /** Reinicia MicroPython. Si la placa tiene main.py, lo arranca. */
-  async restart() {
-    if (this.free) await this.enter();
-    this.free = true;
-    await this.write("\x02\x04");
+  restart() {
+    return this.exclusive(async () => {
+      if (this.free) await this.enter();
+      this.free = true;
+      await this.write("\x02\x04");
+    });
   }
 
   /** Cierra el puerto y deja corriendo el programa guardado en la placa. */

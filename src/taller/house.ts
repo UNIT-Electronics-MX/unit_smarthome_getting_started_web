@@ -2,7 +2,7 @@ import type { PartKey } from "@/content/partImages";
 import { D, W, type Box, type FaceId, type View } from "./iso";
 
 /**
- * La casa por piezas. Cada pieza aparece en el paso de montaje del manual (2 a 11).
+ * La casa por piezas. Cada pieza aparece en el paso de montaje del manual.
  * Medidas aproximadas en cm, proporcionadas al render oficial: no es un plano de corte.
  */
 
@@ -52,7 +52,7 @@ export const PIECES: Piece[] = [
   { id: "servo", label: "Servo SG90", step: 2, color: "#2f6fd6", pick: "servo", box: box(5.6, D - 2.8, 6.4, 7.8, D - 0.6, 9.0),
     decals: [{ face: "+z", kind: "board", part: "servo", x: 0, y: 0, w: 2.2, h: 2.2, pick: "servo" }] },
 
-  /* 3 · Pared C y panel J */
+  /* 3 · Pared C */
   { id: "paredC1", label: "Pared C", step: 3, color: MDF, box: box(0, D - T, B, 1.2, D, H) },
   { id: "paredC2", label: "Pared C", step: 3, color: MDF, box: box(1.2, D - T, 9.2, 5.4, D, H) },
   { id: "paredC3", label: "Pared C", step: 3, color: MDF, box: box(5.4, D - T, B, W, D, H), decals: [
@@ -61,7 +61,8 @@ export const PIECES: Piece[] = [
     { face: "+y", kind: "slots", x: 0.6, y: 0.6, w: 13.4, h: 9.8 },
   ] },
   { id: "ancla", label: "Ancla impresa", step: 3, color: PRINTED, box: box(2.4, D, 8.2, 3.4, D + 1.4, 9.0) },
-  { id: "panelJ", label: "Panel J", step: 3, color: MDF, box: box(0.4, D, 9.0, 5.2, D + 2.6, 9.4), decals: [
+  /* 12 · Panel J */
+  { id: "panelJ", label: "Panel J", step: 12, color: MDF, box: box(0.4, D, 9.0, 5.2, D + 2.6, 9.4), decals: [
     { face: "+z", kind: "board", part: "neo", x: 1.3, y: 0.4, w: 2.2, h: 1.8, pick: "neo" },
   ] },
 

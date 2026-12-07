@@ -1,39 +1,63 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { DELICATE, REPO, SHOP, TROUBLE, WIKI, img, type ModuleId } from "@/content/kit";
+import { CASA_ALL_STEPS } from "@/content/casa";
+import { DELICATE, MODULES, REPO, SHOP, TROUBLE, WIKI, img, type ModuleId } from "@/content/kit";
 import { loadManifest, type FirmwareManifest } from "@/features/flasher/manifest";
 import { SerialPanel } from "@/features/serial/SerialPanel";
 import { CadBrowser } from "@/features/cad/CadBrowser";
 import { MicroPythonPage } from "@/features/micropython/MicroPythonPage";
 import type { Platform } from "@/features/micropython/repl";
 import { FirmwareSources } from "@/features/source/SourceCode";
+import { ManualDialog } from "@/ui/ManualDialog";
+import { Casa3D } from "./Casa3D";
 import { AssemblyStage } from "./AssemblyStage";
-import { ConnectionStage } from "./ConnectionStage";
+import { ConnectionPanel, ConnectionStage } from "./ConnectionStage";
 import { DualMcuLabels } from "./DualMcuLabels";
 import { Lesson } from "./Lesson";
 import { PartView, isPartId } from "./PartView";
-import { BoardStage, PartsStage, ReferenceStage } from "./Stages";
-import { PART_INFO, STEPS, stepIndex, type PartId, type Phase } from "./steps";
+import { BoardStage, ReferenceStage } from "./Stages";
+import { PART_INFO, STEPS, stepIndex, type PartId } from "./steps";
+import { useProgress } from "./progress";
 import { StageTabs, Viewer3D } from "./Viewer3D";
 import s from "./Taller.module.css";
 
 type Extra = "serial" | "micropython" | "codigo" | "diagnostico" | "modelos";
+/** Panel de un módulo dentro de un paso: su cableado o su prueba USB. */
+type Panel = { module: ModuleId; test: boolean };
 type Route =
-  | { kind: "step"; step: string; part?: PartId; usb?: boolean }
+  | { kind: "step"; step: string; part?: PartId; usb?: boolean; panel?: Panel }
   | { kind: "extra"; page: Extra; item?: string };
 
 const LEGACY: Record<string, string> = {
-  antes: "piezas", ruta: "piezas", firmware: "programa", servo: "armado-8", armado: "armado-8",
+  antes: "piezas", ruta: "piezas", firmware: "programa", servo: "armado-2", armado: "armado-8",
   pines: "conexiones", checklist: "conexiones",
 };
 
-function readRoute(): Route {
-  const [head = "", a, b] = window.location.hash.slice(1).split("/");
-  if (head === "paso") {
-    const step = STEPS[stepIndex(a)]!.id;
-    return { kind: "step", step, part: isPartId(b) ? b : undefined, usb: b === "usb" };
+/** Pasos numerados de la guía (sin las dos vistas generales de la casa). */
+const GUIDE = STEPS.slice(2);
+const isModuleId = (value: string | undefined): value is ModuleId => MODULES.some(({ id }) => id === value);
+
+/**
+ * #paso/<paso>                      lección
+ * #paso/<paso>/<pieza>              ficha de una pieza
+ * #paso/<paso>/cableado/<módulo>    cableado de un módulo
+ * #paso/<paso>/prueba/<módulo>      prueba USB de un módulo
+ * #paso/<paso>/usb                  prueba guiada del paso
+ */
+function stepRoute(id: string | undefined, sub?: string, item?: string): Route {
+  const step = STEPS[stepIndex(id)]!;
+  if ((sub === "cableado" || sub === "prueba") && isModuleId(item)) {
+    return { kind: "step", step: step.id, panel: { module: item, test: sub === "prueba" } };
   }
+  const first = step.stage.kind === "house" ? step.assembly?.modules?.[0] : undefined;
+  if (sub === "usb" && first) return { kind: "step", step: step.id, panel: { module: first, test: true } };
+  return { kind: "step", step: step.id, part: isPartId(sub) ? sub : undefined, usb: sub === "usb" };
+}
+
+function readRoute(): Route {
+  const [head = "", a, b, c] = window.location.hash.slice(1).split("/");
+  if (head === "paso") return stepRoute(a === "armado-8" && b === "usb" ? "armado-2" : a, b, c);
   // Enlaces anteriores a la página de pruebas separada.
-  if (head === "serial" && a?.startsWith("prueba-")) return { kind: "step", step: STEPS[stepIndex(a.slice(7))]!.id, usb: true };
+  if (head === "serial" && a?.startsWith("prueba-")) return stepRoute(a.slice(7), "usb");
   if (head === "serial" || head === "micropython" || head === "codigo" || head === "diagnostico" || head === "modelos") return { kind: "extra", page: head, item: a };
   if (head === "fallas" || head === "cuidado") return { kind: "extra", page: "diagnostico" };
   if (head === "componentes" && isPartId(a)) return { kind: "step", step: PART_INFO[a].step, part: a };
@@ -42,42 +66,64 @@ function readRoute(): Route {
 }
 
 const go = (hash: string) => { window.location.hash = hash; };
+/** Cambia la URL sin agregar una entrada al historial (cambios de pestaña o de módulo). */
+const swap = (hash: string) => { window.location.replace(hash); };
 const stepHash = (id: string, part?: PartId) => `#paso/${id}${part ? `/${part}` : ""}`;
-
-const PHASE_CLASS: Record<Phase, string> = { Prepara: s.phasePrep!, "Arma y conecta": s.phaseBuild!, Revisa: s.phaseWire! };
+const panelHash = (id: string, panel: Panel) => `#paso/${id}/${panel.test ? "prueba" : "cableado"}/${panel.module}`;
+const hasOverlay = (r: Route) => r.kind === "step" && !!(r.part || r.panel || r.usb);
 
 export function TallerApp() {
   const [route, setRoute] = useState<Route>(readRoute);
   const [manifest, setManifest] = useState<FirmwareManifest | null>(null);
-  const [assemblySelection, setAssemblySelection] = useState<{ step: string; module: ModuleId }>();
-  const [guideOpen, setGuideOpen] = useState(true);
+  const [assemblySelection, setAssemblySelection] = useState<{ view: string; module: ModuleId }>();
   const [programBoard, setProgramBoard] = useState<Platform>("rp2");
   const [wiring, setWiring] = useState<ModuleId>("rfid");
   const lessonRef = useRef<HTMLDivElement>(null);
   const lessonUsbRef = useRef<HTMLDivElement>(null);
   const [usbButtonTarget, setUsbButtonTarget] = useState<HTMLDivElement | null>(null);
-  const stripRef = useRef<HTMLOListElement>(null);
+  /** true si la ficha o el panel abierto vino de la lección del mismo paso: cerrar = volver atrás en el historial. */
+  const overlayFromLesson = useRef(false);
+  const progress = useProgress();
+  const { visit, setDone } = progress;
 
   useEffect(() => { void loadManifest().then(setManifest); }, []);
   useEffect(() => {
-    const sync = () => setRoute(readRoute());
+    let previous = readRoute();
+    const sync = () => {
+      const next = readRoute();
+      overlayFromLesson.current = hasOverlay(next)
+        && previous.kind === "step" && next.kind === "step" && previous.step === next.step
+        && (!hasOverlay(previous) || overlayFromLesson.current);
+      previous = next;
+      setRoute(next);
+    };
     window.addEventListener("hashchange", sync);
     return () => window.removeEventListener("hashchange", sync);
   }, []);
 
-  const stepId = route.kind === "step" ? route.step : "piezas";
+  const lastStep = STEPS[stepIndex(progress.last)]!;
+  const stepId = route.kind === "step" ? route.step : lastStep.id;
   const index = stepIndex(stepId);
   const step = STEPS[index]!;
+  const overview = stepId === "piezas" || stepId === "estructura";
   const part = route.kind === "step" ? route.part : undefined;
-  const guideCollapsed = !part && !guideOpen;
-  const guideToggleLabel = guideCollapsed ? "Mostrar instrucciones" : "Ocultar instrucciones";
-  const testable = index >= stepIndex("shield-3v3");
-  const testInPanel = step.stage.kind === "house" && !!step.assembly?.modules?.length;
+  const panel = route.kind === "step" ? route.panel : undefined;
   const guidedTest = stepId === "shield-3v3" || stepId === "enciende";
-  const usb = route.kind === "step" && route.usb === true && testable;
+  const usb = route.kind === "step" && route.usb === true;
+
+  // Las dos vistas generales no cuentan como avance: así la portada puede ofrecer retomar el último paso.
+  useEffect(() => { if (route.kind === "step" && GUIDE.some(({ id }) => id === route.step)) visit(route.step); }, [route, visit]);
+
+  /** Cierra la ficha o el panel y vuelve a la lección del paso. */
+  const closeOverlay = useCallback(() => {
+    if (overlayFromLesson.current) window.history.back();
+    else swap(stepHash(stepId));
+  }, [stepId]);
 
   useEffect(() => {
-    lessonRef.current?.scrollTo({ top: 0 });
+    const lesson = lessonRef.current;
+    lesson?.scrollTo({ top: 0 });
+    if (part) lesson?.querySelector<HTMLElement>("#part-name")?.focus({ preventScroll: true });
     if (usb && guidedTest) {
       lessonUsbRef.current?.scrollIntoView({ block: "nearest" });
       return;
@@ -86,42 +132,49 @@ export function TallerApp() {
     if (part) lessonRef.current?.closest("section")?.scrollIntoView({ block: "start" });
     else window.scrollTo({ top: 0 });
   }, [stepId, part, usb, guidedTest]);
-  useEffect(() => {
-    // Solo desplaza la tira; scrollIntoView movería también la ventana en móvil.
-    const strip = stripRef.current;
-    const tile = strip?.querySelector<HTMLElement>("[aria-current='step']")?.parentElement;
-    if (strip && tile) strip.scrollTo({ left: tile.offsetLeft - (strip.clientWidth - tile.clientWidth) / 2, behavior: "smooth" });
-  }, [stepId]);
-
   const openPart = useCallback((id: PartId) => go(stepHash(stepId, id)), [stepId]);
   const move = useCallback((delta: number) => {
     const next = STEPS[index + delta];
+    // Avanzar marca el paso actual como terminado; así la guía sabe dónde te quedaste.
+    if (delta > 0 && index >= 2) setDone(STEPS[index]!.id, true);
     if (next) go(stepHash(next.id));
-  }, [index]);
+  }, [index, setDone]);
 
   useEffect(() => {
     if (route.kind !== "step") return;
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement;
       if (e.altKey || e.ctrlKey || e.metaKey || t.closest("input, select, textarea, dialog, [contenteditable]")) return;
-      if (e.key === "Escape" && part) { go(stepHash(stepId)); return; }
+      if (e.key === "Escape" && part) { closeOverlay(); return; }
       if (t.closest("[tabindex], summary")) return;
       if (e.key === "ArrowRight") move(1);
       if (e.key === "ArrowLeft") move(-1);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [route.kind, part, stepId, move]);
+  }, [route.kind, part, move, closeOverlay]);
 
   const stage = step.stage;
   const moduleIds = step.assembly?.modules;
-  const selectedModule = moduleIds?.find((id) => id === part)
-    ?? (assemblySelection?.step === stepId ? assemblySelection.module : moduleIds?.[0]);
-  const selectAssemblyModule = (module: ModuleId) => setAssemblySelection({ step: stepId, module });
+  const selectedModule = panel?.module
+    ?? moduleIds?.find((id) => id === part)
+    ?? (assemblySelection?.view === stepId ? assemblySelection.module : moduleIds?.[0]);
+  const assemblyModule = selectedModule && PART_INFO[selectedModule].module;
+  const showWiring = step.stage.kind === "house" && !part && !!panel;
+  const showTest = !!panel?.test;
+  /** Abre el cableado o la prueba de un módulo del paso; queda en la URL. */
+  const openModule = (module: ModuleId, test: boolean) => {
+    setAssemblySelection({ view: stepId, module });
+    go(panelHash(stepId, { module, test }));
+  };
+  const shieldModule = panel?.module ?? wiring;
+  const selectShieldModule = (module: ModuleId) => {
+    setWiring(module);
+    swap(panelHash(stepId, { module, test: false }));
+  };
   const showReference = stage.kind === "reference" || stage.kind === "house";
   let stageView: ReactNode;
   switch (stage.kind) {
-    case "parts": stageView = <PartsStage onPick={openPart} />; break;
     case "board": stageView = (
       <div className={s.programStage}>
         <div className={s.boardReference}>
@@ -148,8 +201,9 @@ export function TallerApp() {
         { id: "diagrama", label: "Diagrama", content: <ReferenceStage images={stage.images} /> },
       ]} />
     ) : <ReferenceStage key={stepId} images={stage.images} />; break;
-    case "shield": stageView = <ConnectionStage selected={wiring} onSelect={setWiring} onPart={openPart} manifest={manifest} connectionTarget={usbButtonTarget} />; break;
-    case "house": stageView = <AssemblyStage stepId={stepId} stage={stage} title={step.title} focus={part} moduleIds={moduleIds} selected={selectedModule} onSelect={selectAssemblyModule} onPick={openPart} testInPanel={testInPanel} openCode={testInPanel && usb} connectionTarget={usbButtonTarget} />; break;
+    case "shield": stageView = <ConnectionStage key={stepId} selected={shieldModule} onSelect={selectShieldModule} onPart={openPart} manifest={manifest}
+      openTest={usb || !!panel?.test} />; break;
+    case "house": stageView = <AssemblyStage stepId={stepId} stage={stage} title={step.title} focus={part} moduleId={selectedModule} onPick={openPart} />; break;
   }
 
   return (
@@ -158,116 +212,162 @@ export function TallerApp() {
         <a className={s.brand} href={stepHash("piezas")} aria-label="UNIT Smart Home, inicio de la guía">
           <img src={img("unit-logo.png")} alt="" width="36" height="36" />
           <span className={s.brandName}>SMART<b>HOME</b></span>
-          <span className={s.brandSub}>UNIT Electronics · guía de armado</span>
+          <span className={s.brandSub}>UNIT Electronics · Arma y aprende</span>
         </a>
         <nav className={s.nav} aria-label="Secciones">
-          <a href={stepHash(stepId)} aria-current={route.kind === "step" ? "page" : undefined}>Guía</a>
-          <a href="#micropython" aria-current={route.kind === "extra" && route.page === "micropython" ? "page" : undefined}>MicroPython</a>
-          <a href="#serial" aria-current={route.kind === "extra" && route.page === "serial" ? "page" : undefined}>Control de la casa</a>
-          <a href="#diagnostico" aria-current={route.kind === "extra" && route.page === "diagnostico" ? "page" : undefined}>Diagnóstico</a>
-          <a href="#modelos" aria-current={route.kind === "extra" && route.page === "modelos" ? "page" : undefined}>Modelos 3D</a>
-          <a className={s.navIcon} href={WIKI} target="_blank" rel="noopener noreferrer" aria-label="Documentación" title="Documentación">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M3 4h4v16H3zM7 4h4v16H7zM11 6l4-2 7 14-4 2z" />
-            </svg>
-          </a>
-          <a className={s.navIcon} href={SHOP} target="_blank" rel="noopener noreferrer" aria-label="Comprar kit" title="Comprar kit">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M2 3h3l2.5 11h11l2.5-8H5.7" />
-              <circle cx="9" cy="19" r="1.5" />
-              <circle cx="18" cy="19" r="1.5" />
-            </svg>
-          </a>
+          {route.kind === "extra" && <a href={stepHash(stepId)}>← Volver al paso</a>}
+          <a href={stepHash("conexiones")} aria-current={route.kind === "step" && stepId === "conexiones" ? "page" : undefined}>Conexiones</a>
+          <a href="#codigo" aria-current={route.kind === "extra" && route.page === "codigo" ? "page" : undefined}>Código</a>
+          <details className={s.resources}>
+            <summary>Recursos</summary>
+            <div className={s.resourceMenu} onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>
+              <a href="#micropython">MicroPython</a>
+              <a href="#serial">Control de la casa</a>
+              <a href="#diagnostico">Diagnóstico</a>
+              <a href="#modelos">Modelos 3D</a>
+              <a href={WIKI} target="_blank" rel="noopener noreferrer">Documentación</a>
+              <a href={SHOP} target="_blank" rel="noopener noreferrer">Comprar kit</a>
+              <button type="button" className={s.resourceReset} onClick={() => {
+                if (window.confirm("¿Borrar el progreso guardado de la guía?")) progress.reset();
+              }}>Reiniciar progreso</button>
+            </div>
+          </details>
         </nav>
       </header>
 
-      {route.kind === "extra" ? <ExtraPage page={route.page} item={route.item} back={stepHash(stepId)} manifest={manifest} /> : (
+      {route.kind === "extra" ? <ExtraPage page={route.page} item={route.item} backStep={stepId} manifest={manifest} /> : (
         <>
-          <main className={s.layout} data-guide-collapsed={guideCollapsed || undefined}>
+          <main className={s.layout} data-overview={overview || undefined}>
             <section className={`${s.card} ${s.bench}`} aria-label="Taller"
               data-stage={stage.kind} data-reference={showReference || undefined}>
-              <header className={s.benchHead}>
-                <span className={s.badgeIcon} aria-hidden="true">
-                  <svg viewBox="0 0 24 24"><path d="M3 11.5 12 4l9 7.5M5.5 9.6V20h13V9.6M10 20v-5.5h4V20" /></svg>
-                </span>
-                <div>
-                  <h2 className={s.cardTitle}>TALLER</h2>
-                  <span className={s.benchSub}>Paso {index + 1} · {step.title}</span>
-                </div>
-                <div className={s.benchActions}>
-                  {(testInPanel || guidedTest || stage.kind === "shield") && <div className={s.benchConnect} ref={setUsbButtonTarget} />}
-                  {!part && (
-                    <button type="button" className={s.guideToggle} aria-label={guideToggleLabel}
-                      title={guideToggleLabel} aria-expanded={!guideCollapsed} aria-controls="taller-guide"
-                      onClick={() => setGuideOpen((open) => !open)}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                        <path d="M4 6h16M4 12h16M4 18h16" />
-                      </svg>
-                    </button>
-                  )}
-                </div>
-              </header>
-              <div className={`${s.stage} ${stage.kind === "parts" || stage.kind === "board" ? s.stageScroll : ""}`}>{stageView}</div>
+              <div className={`${s.stage} ${stage.kind === "board" ? s.stageScroll : ""}`}>{stageView}</div>
             </section>
 
-            <section id="taller-guide" className={`${s.card} ${s.lesson}`} hidden={guideCollapsed} aria-labelledby={part ? "part-name" : "lesson-title"}>
+            <section id="taller-guide" className={`${s.card} ${s.lesson}`} data-part={part ? true : undefined} aria-labelledby={part ? "part-name" : "lesson-title"}>
               {!part && (
                 <header className={s.lessonHead}>
-                  <span className={s.badgeStep}>{String(index + 1).padStart(2, "0")}</span>
-                  <div>
-                    <span className={s.kicker}>{step.phase.toUpperCase()} · PASO {index + 1} DE {STEPS.length}</span>
-                    <h1 className={s.lessonTitle} id="lesson-title">{step.title}</h1>
-                  </div>
+                  {!overview && (
+                    <>
+                      <ol className={s.progress} aria-label="Progreso de la guía">
+                        {GUIDE.map((item, i) => {
+                          const done = progress.done.has(item.id);
+                          const label = `Paso ${i + 1}: ${item.title}${done ? " (terminado)" : ""}`;
+                          return (
+                            <li key={item.id}>
+                              <a href={stepHash(item.id)} title={label} aria-label={label}
+                                aria-current={item.id === stepId ? "step" : undefined} data-done={done || undefined} />
+                            </li>
+                          );
+                        })}
+                      </ol>
+                      <div className={s.stepStatus}>
+                        <span className={s.kicker}>{step.phase} · Paso {index - 1} de {GUIDE.length}</span>
+                        <button type="button" className={s.doneToggle} aria-pressed={progress.done.has(stepId)}
+                          title={progress.done.has(stepId) ? "Vuelve a dejar este paso como pendiente" : "Marca este paso como terminado"}
+                          onClick={() => setDone(stepId, !progress.done.has(stepId))}>
+                          {progress.done.has(stepId) ? "✓ Terminado · Desmarcar" : "Marcar como terminado"}
+                        </button>
+                      </div>
+                    </>
+                  )}
+                  <h1 className={s.lessonTitle} id="lesson-title">{step.title}</h1>
                 </header>
               )}
               <div className={s.lessonBody} ref={lessonRef} aria-live="polite">
-                {guidedTest && (
+                {overview && !part && <ResumeCard last={lastStep} done={progress.done} />}
+                {part
+                  ? <PartView key={part} id={part} currentStep={stepId} onBack={closeOverlay} />
+                  : <Lesson key={stepId} step={step} onPart={openPart} onSelectModule={openModule} />}
+                {usb && guidedTest && (
                   <div className={s.lessonUsb} ref={lessonUsbRef}>
-                    <h2 className={s.cardTitle}>{stepId === "enciende" ? "Demo completa" : "Pruebas USB del RP2040"}</h2>
+                    <div className={s.benchConnect} ref={setUsbButtonTarget} />
+                    <h2>{stepId === "enciende" ? "Demo completa" : "Pruebas USB del RP2040"}</h2>
                     <SerialPanel assembly={{
                       modules: [], finish: stepId === "enciende",
                       connectionTarget: usbButtonTarget,
                     }} />
                   </div>
                 )}
-                {part
-                  ? <PartView id={part} currentStep={stepId} onBack={() => go(stepHash(stepId))} onGo={(id) => go(stepHash(id))} />
-                  : <Lesson step={step} onPart={openPart} onSelectModule={selectAssemblyModule} />}
               </div>
               <footer className={s.lessonFoot}>
-                <button type="button" className={s.btnGhost} onClick={() => move(-1)} disabled={index === 0}>← Atrás</button>
-                <span className={s.keys}><kbd>←</kbd><kbd>→</kbd> pasos</span>
-                <button type="button" className={s.btnPrimary} onClick={() => move(1)} disabled={index === STEPS.length - 1}>Siguiente →</button>
+                {!overview && (
+                  <>
+                    <button type="button" className={s.btnGhost} onClick={() => move(-1)}>← Atrás</button>
+                    {index === STEPS.length - 1
+                      ? <button type="button" className={s.btnPrimary} onClick={() => setDone(stepId, true)} disabled={progress.done.has(stepId)}>
+                          {progress.done.has(stepId) ? "✓ Guía terminada" : "Terminar guía"}
+                        </button>
+                      : <button type="button" className={s.btnPrimary} onClick={() => move(1)}>Siguiente →</button>}
+                  </>
+                )}
+                <label className={s.stepPicker}>
+                  <span className="visually-hidden">Ir al paso</span>
+                  <select value={stepId} onChange={(event) => go(stepHash(event.target.value))}>
+                    <optgroup label="Vistas de la Smart Home">
+                      <option value="piezas">Explora la Smart Home</option>
+                      <option value="estructura">Estructura</option>
+                    </optgroup>
+                    <optgroup label="Programa, módulos y conexiones">
+                      {GUIDE.map((item, i) => (
+                        <option value={item.id} key={item.id}>
+                          {progress.done.has(item.id) ? "✓ " : ""}{i + 1}. {item.title}
+                        </option>
+                      ))}
+                    </optgroup>
+                  </select>
+                </label>
               </footer>
             </section>
           </main>
 
-          <nav className={`${s.card} ${s.timeline}`} aria-label="Pasos de la guía">
-            <ol ref={stripRef} className={s.strip}>
-              {STEPS.map((item, i) => (
-                <li key={item.id} className={PHASE_CLASS[item.phase]}>
-                  {(i === 0 || STEPS[i - 1]!.phase !== item.phase) && <span className={s.phaseLabel}>{item.phase}</span>}
-                  <a href={stepHash(item.id)} aria-current={i === index ? "step" : undefined} data-done={i < index || undefined} className={s.stepTile}>
-                    <span className={s.stepNum}>{i < index ? "✓" : String(i + 1).padStart(2, "0")}</span>
-                    <span className={s.stepName}>{item.title}</span>
-                  </a>
-                </li>
-              ))}
-            </ol>
-          </nav>
+          {showWiring && assemblyModule && (
+            <ManualDialog title={`${assemblyModule.name} · ${step.title}`} onClose={closeOverlay}>
+              <ConnectionPanel module={assemblyModule} onPart={(id) => swap(stepHash(stepId, id))}
+                code={<MicroPythonPage manifest={null} view="programas" module={assemblyModule.id} visible={showTest}
+                  onShowWiring={() => swap(panelHash(stepId, { module: assemblyModule.id, test: false }))} />}
+                codeVisible={showTest} onCodeChange={(test) => swap(panelHash(stepId, { module: assemblyModule.id, test }))} />
+            </ManualDialog>
+          )}
         </>
       )}
     </div>
   );
 }
 
-function ExtraPage({ page, item, back, manifest }: { page: Extra; item?: string; back: string; manifest: FirmwareManifest | null }) {
+/** Punto de entrada en la portada: retoma el último paso o empieza la guía. */
+function ResumeCard({ last, done }: { last: (typeof STEPS)[number]; done: ReadonlySet<string> }) {
+  const finished = GUIDE.filter(({ id }) => done.has(id)).length;
+  const started = GUIDE.includes(last);
+  const target = started ? last : GUIDE[0]!;
+  // Un paso anterior que quedó sin terminar (por ejemplo, si se pulsó Siguiente y luego se desmarcó).
+  const pending = started ? GUIDE.slice(0, GUIDE.indexOf(last)).find(({ id }) => !done.has(id)) : undefined;
+  return (
+    <>
+      <a className={s.resume} href={stepHash(target.id)}>
+        <span>{started ? "Continúa donde te quedaste" : "Empieza la guía paso a paso"}</span>
+        <strong>Paso {GUIDE.indexOf(target) + 1} · {target.title} →</strong>
+        {finished > 0 && <small>{finished} de {GUIDE.length} pasos terminados</small>}
+      </a>
+      {pending && (
+        <a className={s.pending} href={stepHash(pending.id)}>
+          Tienes pendiente el paso {GUIDE.indexOf(pending) + 1} · {pending.title} →
+        </a>
+      )}
+    </>
+  );
+}
+
+function ExtraPage({ page, item, backStep, manifest }: { page: Extra; item?: string; backStep: string; manifest: FirmwareManifest | null }) {
+  const back = stepHash(backStep);
+  const [showSources, setShowSources] = useState(false);
+  const codePart = page === "codigo" && isPartId(item) ? PART_INFO[item] : undefined;
+  const practiceModule = codePart?.module?.id ?? (codePart?.id === "hub" ? "pca" : undefined);
   if (page === "serial") {
     return <main className={`${s.card} ${s.monitor}`}><SerialPanel /></main>;
   }
   return (
-    <main className={`${s.card} ${s.extra}`}>
-      <a className={s.back} href={back}>← Volver a la guía</a>
+    <main className={`${s.card} ${s.extra}`} data-code={page === "codigo" || undefined}>
+      {page !== "codigo" && <a className={s.back} href={back}>← Volver a la guía</a>}
       {page === "micropython" && (
         <>
           <h1 className={s.lessonTitle}>Taller de MicroPython</h1>
@@ -276,10 +376,24 @@ function ExtraPage({ page, item, back, manifest }: { page: Extra; item?: string;
       )}
       {page === "codigo" && (
         <>
-          <h1 className={s.lessonTitle}>Código del kit</h1>
-          <p className={s.extraLead}>Consulta y descarga los programas MicroPython del RP2040 y del ESP32.</p>
-          <FirmwareSources />
-          <p className={s.links}><a href={REPO}>Repositorio GitHub</a><a href={WIKI}>Wiki DevLab</a><a href={SHOP}>Ficha oficial del kit</a></p>
+          <header className={s.codeHeader}>
+            <h1>MicroPython</h1>
+            {codePart && <a href={stepHash(backStep, codePart.id)}>← Volver a la pieza</a>}
+            <a href="#paso/programa">Instalar MicroPython</a>
+            <button type="button" className={s.codeSources} aria-haspopup="dialog" onClick={() => setShowSources(true)}>Archivos del kit</button>
+          </header>
+          <MicroPythonPage key={codePart?.id ?? "codigo"} manifest={manifest} view="programas" practice practiceModule={practiceModule}
+            practicePreview={
+              <div className={s.codeThumbnail} role="group" aria-label="Miniatura 3D">
+                <Casa3D compact assembled={CASA_ALL_STEPS} label="Casa armada en 3D" />
+              </div>
+            } />
+          {showSources && (
+            <ManualDialog title="Archivos del kit" onClose={() => setShowSources(false)}>
+              <FirmwareSources />
+              <p className={s.links}><a href={REPO}>Repositorio GitHub</a><a href={WIKI}>Wiki DevLab</a><a href={SHOP}>Ficha oficial del kit</a></p>
+            </ManualDialog>
+          )}
         </>
       )}
       {page === "diagnostico" && (

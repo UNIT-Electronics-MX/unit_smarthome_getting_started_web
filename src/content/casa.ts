@@ -10,8 +10,7 @@ export const CASA_STEP_PARTS: Record<number, readonly string[]> = {
     "Impresion3D/BaseSG90", "Impresion3D/PuertaV2", "Impresion3D/Regaton",
   ],
   3: [
-    "MDF/MDF- C - Frente", "MDF/MDF - J - TechoEntrada", "Tornilleria/C", "Tornilleria/J",
-    "Electronica/C, I, J - Electronica/SMT0542 - Modulo Neopixel", "Acrilico/AcVentanaInferior", "Impresion3D/MontajeTechitoV2",
+    "MDF/MDF- C - Frente", "Tornilleria/C", "Acrilico/AcVentanaInferior", "Impresion3D/MontajeTechitoV2",
   ],
   4: [
     "MDF/MDF - G - Balcon-Base", "MDF/MDF - H - Balcon-Lateral", "MDF/MDF - I - Balcon-Frente",
@@ -29,6 +28,7 @@ export const CASA_STEP_PARTS: Record<number, readonly string[]> = {
     "Cableado/Neopixel", "Cableado/MotorDC", "Cableado/Temperatura y Humedad",
   ],
   11: ["MDF/MDF- B - Atras", "MDF/Llaves", "Tornilleria/B"],
+  12: ["MDF/MDF - J - TechoEntrada", "Tornilleria/J", "Electronica/C, I, J - Electronica/SMT0542 - Modulo Neopixel"],
 };
 
 /** Geometría de referencia y módulos reservados para futuras versiones. */

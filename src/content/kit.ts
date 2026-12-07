@@ -16,7 +16,7 @@ export const NAV: NavItem[] = [
   { id: "antes", label: "Antes de empezar" },
   { id: "firmware", label: "0 · Programa" },
   { id: "servo", label: "1 · Servo" },
-  { id: "armado", label: "2 a 10 · Armado" },
+  { id: "armado", label: "Armado" },
   { id: "pines", label: "Pines y conexiones" },
   { id: "cuidado", label: "Módulos delicados" },
   { id: "checklist", label: "Checklist" },
@@ -89,7 +89,7 @@ export const SERVO = {
   fail: "Si el servo no se mueve, revisa el firmware, los 3.3 V de VCC, la señal CH0 y el voltaje entre el rojo y el café del servo.",
 };
 
-/* ---------- Pasos 2 a 10 ---------- */
+/* ---------- Armado ---------- */
 export interface BuildStep { n: string; panel: string; parts: string; screws: string; watch?: string; image: string }
 export const ORDER_TIP = "Saca cada pieza de MDF de su marco cuando la uses. Para la mayoría de los módulos, el orden es tornillo, módulo, tuerca separadora, MDF y tuerca final.";
 export const BUILD: BuildStep[] = [
@@ -161,7 +161,7 @@ export const MODULES: ModuleInfo[] = [
     danger: "Verifica la polaridad de los tres LED y los 5 V de alimentación.", diagram: "neopixel.png" },
   { id: "touch", name: "Botón táctil TTP223B", dest: "shield", summary: "Entrada capacitiva para controlar una función con un toque.", test: "Toca la superficie marcada; el estado debe cambiar sin mantener presión.", where: "Shield A5",
     wires: [{ from: "I/O", shield: { row: "A5", terminal: "S" }, gpio: 23 }, { from: "VCC", shield: { row: "A5", terminal: "V" } }, { from: "GND", shield: { row: "A5", terminal: "G" } }] },
-  { id: "buzzer", name: "Buzzer KY-006", dest: "shield", summary: "Genera alertas y confirmaciones sonoras.", test: "Activa el sonido desde el menú y escucha un tono claro, sin vibración mecánica.", where: "Shield D4",
+  { id: "buzzer", name: "Buzzer KY-006", dest: "shield", summary: "Genera alertas y confirmaciones sonoras.", test: "Ejecuta la prueba USB. Debes oír dos tonos claros.", where: "Shield D4",
     wires: [{ from: "S", shield: { row: "D4", terminal: "S" }, gpio: 9 }, { from: "Pin central", shield: { row: "D4", terminal: "V" } }, { from: "−", shield: { row: "D4", terminal: "G" } }],
     note: "El manual del kit conecta el pin central a V. Si tu módulo lo marca como NC, déjalo libre." },
   { id: "rfid", name: "Lector RFID RC522", dest: "shield", summary: "Identifica la tarjeta y el llavero para el control de acceso.", test: "Acerca la tarjeta y después el llavero; la pantalla debe mostrar una lectura RFID.", where: "Shield D10 a D13 y D5",
@@ -172,12 +172,12 @@ export const MODULES: ModuleInfo[] = [
   { id: "rain", name: "Sensor de lluvia FC-37", dest: "shield", summary: "Detecta gotas de agua mediante una placa de pistas y un comparador.", test: "Con el sistema apagado humedece ligeramente la placa; enciende y verifica el cambio.", where: "Shield D8",
     wires: [{ from: "DO", shield: { row: "D8", terminal: "S" }, gpio: 2 }, { from: "VCC", shield: { row: "D8", terminal: "V" } }, { from: "GND", shield: { row: "D8", terminal: "G" } }, { from: "AO", to: "Sin conexión" }, { from: "Entrada de 2 pines del comparador", to: "Placa detectora" }],
     note: "Mantén secos el comparador y sus conectores." },
-  { id: "oled", name: "Pantalla OLED SSD1315", dest: "hub", summary: "Muestra el estado, lecturas y menú local del sistema.", test: "Al encender debe aparecer el logotipo de UNIT y el mensaje de inicio.", where: "Hub I2C, cualquier puerto",
+  { id: "oled", name: "Pantalla OLED SSD1315", dest: "hub", summary: "Muestra el estado, lecturas y menú local del sistema.", test: "Ejecuta la prueba USB. La pantalla debe mostrar «UNIT Smart Home» y «Prueba OLED».", where: "Hub I2C, cualquier puerto",
     wires: [{ from: "GND", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "SDA", to: "Hub · SDA", gpio: 4 }],
     note: "Conecta por nombre de pin, no por posición.", diagram: "hub.png" },
   { id: "aht", name: "Sensor AHT10", dest: "hub", summary: "Mide temperatura y humedad ambiental a través del bus I2C.", test: "Sujétalo cerca sin tocar el sensor y verifica que temperatura y humedad se actualicen.", where: "Hub I2C, cualquier puerto",
     wires: [{ from: "GND", to: "Hub · GND" }, { from: "VCC", to: "Hub · 3V3" }, { from: "SCL", to: "Hub · SCL", gpio: 5 }, { from: "SDA", to: "Hub · SDA", gpio: 4 }], diagram: "hub.png" },
-  { id: "pca", name: "PCA9685", dest: "hub", summary: "Distribuye señales PWM para el servo y el control del motor.", test: "Mide 3.3 V en VCC y en V+ respecto a GND.", where: "VCC desde el Hub y V+ desde el Shield",
+  { id: "pca", name: "PCA9685", dest: "hub", summary: "Distribuye señales PWM para el servo y el control del motor.", test: "Mide 3.3 V en VCC y en V+ respecto a GND. En la prueba USB, el escaneo debe encontrar la dirección 0x40.", where: "VCC desde el Hub y V+ desde el Shield",
     wires: [
       ...PCA_INPUTS.flatMap(({ source, pins }) => pins.map((pin) => ({
         from: source === "Shield adaptado" ? `${pin.target} · bornera` : pin.target,

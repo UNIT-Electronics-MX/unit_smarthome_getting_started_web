@@ -20,7 +20,7 @@
 .views [aria-pressed="true"] { border-color: var(--navy); background: var(--navy); color: #fff; }
 .panes {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   align-items: start;
   gap: 12px;
   min-block-size: 0;
@@ -45,29 +45,14 @@
 .actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 9px 10px; border-block-start: 1px solid var(--line); }
 
 @media (max-width: 640px) {
-  .panes { grid-template-columns: minmax(0, 1fr); }
   .map { block-size: clamp(325px, 105vw, 460px); }
 }
 
-.module[data-picker] { grid-template-rows: auto auto minmax(0, 1fr) auto; }
-.assemblyPicker { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 8px 10px; }
-.assemblyMapWithPreview { display: grid; grid-template-rows: minmax(0, 1fr) auto; min-block-size: 0; }
-.assemblyThumbnail {
-  display: flex; align-items: center; gap: 10px; justify-self: end;
-  min-inline-size: 0; max-inline-size: calc(100% - 16px); margin: 0 8px 8px;
-  text-align: start; line-height: 1.25;
-}
-.assemblyThumbnailImage { flex: none; inline-size: 66px; block-size: 48px; }
-.assemblyThumbnail small { display: block; margin-block-start: 3px; color: var(--muted); }
-.assemblyMap { display: grid; min-block-size: 0; padding: 8px; }
 .physicalPinout { display: grid; gap: 8px; margin: 0; }
 .physicalPinout > svg { inline-size: 100%; block-size: auto; }
 .physicalPinout figcaption { color: var(--muted); font-size: .875rem; }
 .pinName, .pinDestination { font-size: 20px; fill: var(--ink); font-weight: 700; }
 .pinDestination { fill: var(--copper-strong); }
-@media (max-width: 640px) {
-  .assemblyMap { block-size: clamp(325px, 105vw, 460px); }
-}
 
 .pcaMap { display: grid; align-content: center; gap: 8px; margin: 0; padding: 12px; min-inline-size: 0; }
 .pcaMap > svg { display: block; inline-size: min(100%, 620px); block-size: auto; margin-inline: auto; }
@@ -92,11 +77,7 @@
 .diagramPane > .module { border: 0; }
 
 
-@media (min-width: 641px) {
-  .diagramPane { position: sticky; inset-block-start: 0; }
-}
-@media (max-width: 640px) {
-  .diagramPane { grid-row: 1; }
-}
+.optionalTest { display: grid; justify-items: start; gap: 8px; min-inline-size: 0; }
+.optionalTest > div { inline-size: 100%; }
 
 .pins[hidden], .actions[hidden] { display: none; }

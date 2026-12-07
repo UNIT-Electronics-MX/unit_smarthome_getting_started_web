@@ -1,10 +1,11 @@
 import type { CadId } from "@/content/cad";
-import { PCA_LOGIC_WIRING, PCA_POWER_WIRING, type ModuleId } from "@/content/kit";
+import { PCA_LOGIC_WIRING, PCA_POWER_WIRING, img, type ModuleId } from "@/content/kit";
 
 export type AssemblyStep = {
   id: string;
   title: string;
-  views: readonly [string, string, ...string[]];
+  views: readonly string[];
+  imageSet?: string;
   instructions: string[];
   hardware?: string;
   note?: string;
@@ -15,88 +16,6 @@ export type AssemblyStep = {
 };
 
 export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
-  {
-    id: "2",
-    title: "Base A y puerta",
-    views: ["Posición de la puerta y las patas en la base A", "Puerta unida al brazo del servo SG90"],
-    instructions: [
-      "Fija las cuatro patas de goma en las esquinas de la base A.",
-      "Fija la puerta y el soporte a la base. Instala el servo ya centrado con el tornillo del propio servo.",
-      "Con la puerta cerrada, atornilla el brazo a la puerta sin girar el eje del servo.",
-    ],
-    hardware: "4 M3×8 para las patas, 2 M2×8 para la puerta y el soporte, 2 M3×10 para el brazo.",
-    modules: ["servo"],
-    connections: ["Vuelve a conectar el servo a los mismos pines que usaste para centrarlo. Sujeta el cable lejos del brazo y deja holgura para mover la puerta."],
-  },
-  {
-    id: "3",
-    title: "Pared C y panel J",
-    views: ["Soporte del panel J en la pared C", "Tornillos y terminales del NeoPixel en el panel J"],
-    instructions: [
-      "Atornilla el acrílico inferior y el anclaje impreso del panel J a la pared C.",
-      "Coloca el NeoPixel 3 en el panel J y deja accesibles sus terminales para el cableado.",
-    ],
-    hardware: "4 M3×8 para la pared C, 2 M2.5 y 2 M3×6 para el panel J.",
-    modules: ["neo"],
-    connections: ["Enchufa el cable de tres vías al lado DIN del LED 3 y deja su otro extremo a mano. Lo unirás al DOUT del LED 2 al montar la planta alta, junto con 5 V y GND."],
-  },
-  {
-    id: "4",
-    title: "Paredes H, I y base G",
-    views: ["Ubicación de la pantalla OLED en el conjunto", "Posición de las cuatro llaves de MDF"],
-    instructions: [
-      "Encaja las dos piezas H con la pared I y la base G.",
-      "Fija la pantalla OLED sin forzar la placa. Asegura las uniones con las cuatro llaves de MDF.",
-    ],
-    hardware: "4 M2×8 con sus tuercas y 4 llaves de MDF.",
-    modules: ["oled"],
-    connections: ["Lleva el cable Qwiic a Dupont de la OLED a cualquier puerto libre del Hub I2C. Empareja GND, SDA y SCL por nombre y conecta VCC a 3V3."],
-    models: ["oled"],
-  },
-  {
-    id: "5",
-    title: "Pared D",
-    views: ["Ubicación de los cuatro módulos en la pared D", "Cara interior con los cables de los módulos"],
-    instructions: [
-      "Coloca el encoder, el lector RFID RC522, el buzzer y el sensor de flama en las posiciones del render.",
-      "Pasa el tornillo por el módulo. Añade una tuerca separadora, el panel de MDF y la tuerca final.",
-    ],
-    hardware: "9 M2.5×8 y 18 tuercas M2.5.",
-    note: "Deja espacio bajo el RC522 para que la placa quede separada de la tornillería.",
-    modules: ["enc", "rfid", "buzzer", "flame"],
-    connections: ["Presenta la pared D cerca de su posición en la base. Conecta cada módulo a su fila del Shield y guía los cables hacia el interior. Para el RC522, lleva la alimentación al pin 3V3 y comparte tierra con el Shield."],
-    models: ["rfid"],
-  },
-  {
-    id: "6",
-    title: "Pared E",
-    views: ["Pared E con el botón táctil (render del kit original)", "Pared E colocada junto al cableado interior"],
-    instructions: [
-      "Monta el botón táctil con tuercas separadoras y deja los conectores hacia el interior.",
-    ],
-    note: "Usa el render como referencia para ubicar el botón táctil. En este paso solo se monta el botón.",
-    hardware: "4 M2×8 para el botón.",
-    modules: ["touch"],
-    connections: ["Conecta el botón táctil a A5 y deja holgura para encajar la pared E."],
-  },
-  {
-    id: "7",
-    title: "Panel F",
-    views: ["Cara exterior del panel F (render del kit original)", "Cara interior con los cables y el puente H (render del kit original)"],
-    instructions: [
-      "Fija la placa de detección de lluvia y su módulo de control al panel F.",
-      "Coloca el fotoresistor y el puente H en sus perforaciones.",
-      "Une las dos partes del sensor de lluvia con su cable de dos conductores.",
-    ],
-    note: "Las instrucciones indican qué piezas del render se montan en el taller.",
-    hardware: "M3×8 y M3×10 para el sensor de lluvia y M2.5×8 para el fotoresistor y el puente H.",
-    modules: ["rain", "ldr", "motor"],
-    connections: [
-      "Conecta el comparador de lluvia a D8 y el fotoresistor a A0 antes de asentar el panel F.",
-      "Lleva CH1 V+ (3.3 V) y CH1 GND al + y al − del MX1508. Conecta CH1 PWM a IN1 y CH2 PWM a IN2. Reserva MOTOR A para los dos cables del ventilador.",
-    ],
-    models: ["mx1508"],
-  },
   {
     id: "8",
     title: "Pared Q",
@@ -118,6 +37,98 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     connections: [PCA_LOGIC_WIRING, PCA_POWER_WIRING],
     models: ["dualmcu", "hub", "pca9685"],
     wiring: "control",
+  },
+  {
+    id: "2",
+    title: "Base A y puerta",
+    views: ["Posición de la puerta y las patas en la base A", "Puerta unida al brazo del servo SG90"],
+    instructions: [
+      "Fija las cuatro patas de goma en las esquinas de la base A.",
+      "Fija la puerta y el soporte a la base. Instala el servo ya centrado con el tornillo del propio servo.",
+      "Con la puerta cerrada, atornilla el brazo a la puerta sin girar el eje del servo.",
+    ],
+    hardware: "4 M3×8 para las patas, 2 M2×8 para la puerta y el soporte, 2 M3×10 para el brazo.",
+    modules: ["servo"],
+    connections: ["Vuelve a conectar el servo a los mismos pines que usaste para centrarlo. Sujeta el cable lejos del brazo y deja holgura para mover la puerta."],
+  },
+  {
+    id: "5",
+    title: "Pared D",
+    views: ["Ubicación de los cuatro módulos en la pared D", "Cara interior con los cables de los módulos"],
+    instructions: [
+      "Coloca el encoder, el lector RFID RC522, el buzzer y el sensor de flama en las posiciones del render.",
+      "Pasa el tornillo por el módulo. Añade una tuerca separadora, el panel de MDF y la tuerca final.",
+    ],
+    hardware: "9 M2.5×8 y 18 tuercas M2.5.",
+    note: "Deja espacio bajo el RC522 para que la placa quede separada de la tornillería.",
+    modules: ["enc", "rfid", "buzzer", "flame"],
+    connections: ["Presenta la pared D cerca de su posición en la base. Conecta cada módulo a su fila del Shield y guía los cables hacia el interior. Para el RC522, lleva la alimentación al pin 3V3 y comparte tierra con el Shield."],
+    models: ["rfid"],
+  },
+  {
+    id: "7",
+    title: "Panel F",
+    views: ["Cara exterior del panel F (render del kit original)", "Cara interior con los cables y el puente H (render del kit original)"],
+    instructions: [
+      "Fija la placa de detección de lluvia y su módulo de control al panel F.",
+      "Coloca el fotoresistor y el puente H en sus perforaciones.",
+      "Une las dos partes del sensor de lluvia con su cable de dos conductores.",
+    ],
+    note: "Las instrucciones indican qué piezas del render se montan en el taller.",
+    hardware: "M3×8 y M3×10 para el sensor de lluvia y M2.5×8 para el fotoresistor y el puente H.",
+    modules: ["rain", "ldr", "motor"],
+    connections: [
+      "Conecta el comparador de lluvia a D8 y el fotoresistor a A0 antes de asentar el panel F.",
+      "Lleva CH1 V+ (3.3 V) y CH1 GND al + y al − del MX1508. Conecta CH1 PWM a IN1 y CH2 PWM a IN2. Reserva MOTOR A para los dos cables del ventilador.",
+    ],
+    models: ["mx1508"],
+  },
+  {
+    id: "3",
+    title: "Pared C",
+    views: ["Acrílico inferior y soporte del panel J en la pared C"],
+    instructions: [
+      "Atornilla el acrílico inferior y el anclaje impreso del panel J a la pared C.",
+    ],
+    hardware: "4 M3×8 para la pared C.",
+  },
+  {
+    id: "12",
+    title: "Panel J",
+    imageSet: "3",
+    views: ["Soporte del panel J en la pared C", "Tornillos y terminales del NeoPixel en el panel J"],
+    instructions: [
+      "Coloca el NeoPixel 3 en el panel J y deja accesibles sus terminales para el cableado.",
+      "Coloca el panel J sobre el anclaje que instalaste en la pared C.",
+    ],
+    hardware: "2 M2.5 y 2 M3×6 para el panel J.",
+    modules: ["neo"],
+    connections: ["Enchufa el cable de tres vías al lado DIN del LED 3 y deja su otro extremo a mano. Lo unirás al DOUT del LED 2 al montar la planta alta, junto con 5 V y GND."],
+  },
+  {
+    id: "4",
+    title: "Paredes H, I y base G",
+    views: ["Ubicación de la pantalla OLED en el conjunto", "Posición de las cuatro llaves de MDF"],
+    instructions: [
+      "Encaja las dos piezas H con la pared I y la base G.",
+      "Fija la pantalla OLED sin forzar la placa. Asegura las uniones con las cuatro llaves de MDF.",
+    ],
+    hardware: "4 M2×8 con sus tuercas y 4 llaves de MDF.",
+    modules: ["oled"],
+    connections: ["Lleva el cable Qwiic a Dupont de la OLED a cualquier puerto libre del Hub I2C. Empareja GND, SDA y SCL por nombre y conecta VCC a 3V3."],
+    models: ["oled"],
+  },
+  {
+    id: "6",
+    title: "Pared E",
+    views: ["Pared E con el botón táctil (render del kit original)", "Pared E colocada junto al cableado interior"],
+    instructions: [
+      "Monta el botón táctil con tuercas separadoras y deja los conectores hacia el interior.",
+    ],
+    note: "Usa el render como referencia para ubicar el botón táctil. En este paso solo se monta el botón.",
+    hardware: "4 M2×8 para el botón.",
+    modules: ["touch"],
+    connections: ["Conecta el botón táctil a A5 y deja holgura para encajar la pared E."],
   },
   {
     id: "9",
@@ -159,3 +170,7 @@ export const ASSEMBLY_STEPS: [AssemblyStep, ...AssemblyStep[]] = [
     wiring: "review",
   },
 ];
+
+export function assemblyImage(step: AssemblyStep, index: number) {
+  return img(`armado/${step.imageSet ?? step.id}-${index + 1}.webp`);
+}

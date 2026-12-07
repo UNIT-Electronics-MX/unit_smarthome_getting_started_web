@@ -1,14 +1,40 @@
-import { useRef } from "react";
-import { CHECKLIST_NOTE, FIRST_TEST, FIRMWARE, FUTURE_MODULES, NEEDS, ORDER_TIP, RULES, SERVO, SERVO_CENTERING, SERVO_POWER_NOTE, SOLDERING_KITS, VALIDATE, img, type ModuleId } from "@/content/kit";
+import { CHECKLIST_NOTE, FIRMWARE, FUTURE_MODULES, NEEDS, RULES, SERVO, SERVO_CENTERING, SERVO_POWER_NOTE, SOLDERING_KITS, VALIDATE, type ModuleId } from "@/content/kit";
+import { partPhoto } from "@/content/partImages";
+import { TEST_AT_END } from "@/features/micropython/moduleChecks";
+import { assemblyImage, type AssemblyStep } from "@/features/assembly/assemblySteps";
 import { ExpandableImage } from "@/ui/ExpandableImage";
 import { Checklist } from "@/features/checklist/Checklist";
-import { PART_INFO, STARTER_MOUNT, type PartId, type Step } from "./steps";
+import { BENCH, PART_INFO, STARTER_MOUNT, type PartId, type Step } from "./steps";
 import s from "./Lesson.module.css";
+
+const QUICK_PARTS = [
+  { id: "neo", label: "Luces" },
+  { id: "oled", label: "Pantalla" },
+  { id: "servo", label: "Puerta" },
+  { id: "rain", label: "Sensor de lluvia" },
+] as const;
 
 interface Props {
   step: Step;
   onPart: (id: PartId) => void;
-  onSelectModule: (id: ModuleId) => void;
+  /** Abre el cableado (test=false) o la prueba USB (test=true) de un módulo. */
+  onSelectModule: (id: ModuleId, test: boolean) => void;
+}
+
+function ModuleActions({ modules, onSelectModule, atEnd = false }: { modules: { id: ModuleId; name: string; where: string }[]; onSelectModule: Props["onSelectModule"]; atEnd?: boolean }) {
+  return (
+    <ul className={s.moduleList}>
+      {modules.map((module) => (
+        <li key={module.id} className={s.moduleRow}>
+          <span>{module.name}<small>{module.where}</small></span>
+          <button type="button" className={s.moduleWiring} aria-haspopup="dialog" onClick={() => onSelectModule(module.id, false)}>Cableado</button>
+          {TEST_AT_END.includes(module.id) && !atEnd
+            ? <a className={s.moduleLater} href="#paso/enciende" title="Necesita el eliminador de 12 V y el USB conectados">Se prueba al final</a>
+            : <button type="button" className={s.moduleTest} aria-haspopup="dialog" onClick={() => onSelectModule(module.id, true)}>Probar</button>}
+        </li>
+      ))}
+    </ul>
+  );
 }
 
 function Chips({ ids, onPart }: { ids: PartId[]; onPart: (id: PartId) => void }) {
@@ -21,33 +47,90 @@ function Chips({ ids, onPart }: { ids: PartId[]; onPart: (id: PartId) => void })
   );
 }
 
-export function Lesson({ step, onPart, onSelectModule }: Props) {
-  const wiringHeading = useRef<HTMLHeadingElement>(null);
+function AssemblyReferences({ step }: { step: AssemblyStep }) {
+  return (
+    <details className={s.details}>
+      <summary>Imágenes de montaje de {step.title}</summary>
+      <div className={s.mountReferences}>
+        {step.views.map((caption, index) => (
+          <figure key={caption}>
+            <ExpandableImage src={assemblyImage(step, index)} title={caption} />
+            <figcaption>{caption}</figcaption>
+          </figure>
+        ))}
+      </div>
+    </details>
+  );
+}
 
+export function Lesson({ step, onPart, onSelectModule }: Props) {
   switch (step.id) {
+    case "estructura":
+      return (
+        <>
+          <p className={s.lead}>Toca un panel o soporte en el modelo para separarlo. También puedes elegirlo en el selector debajo del visor.</p>
+          <details className={s.details}>
+            <summary>Piezas de la estructura</summary>
+            <ul className={s.list}>
+              <li><strong>Planta baja</strong> A, B, C, D, E, F y Q.</li>
+              <li><strong>Entrada y balcón</strong> G, dos laterales H, I y J.</li>
+              <li><strong>Piso superior</strong> L, M, N, O y P.</li>
+              <li><strong>Impresión 3D</strong> Cuatro regatones, base del servomotor, puerta, anclaje J y soportes del PIR y del motor DC.</li>
+              <li><strong>Acrílico</strong> Ventanas inferior y superior.</li>
+              <li><strong>Llaves MDF</strong> Cuatro para el balcón, cuatro para la planta baja, cuatro entre pisos y dos para el panel trasero.</li>
+            </ul>
+          </details>
+        </>
+      );
     case "piezas":
       return (
         <>
-          <p className={s.lead}>Ubica en el kit las piezas del banco. Toca una para ver para qué sirve y dónde va. Guarda los módulos que se describen en <a href="#paso/enciende">Futuras ampliaciones</a>.</p>
-          <h3 className={s.h}>Lo que necesitas</h3>
-          <ul className={s.list}>{NEEDS.map((item) => <li key={item}>{item}</li>)}</ul>
-          <p className={s.note}>¿No tienes cautín? Consulta los <a href={SOLDERING_KITS} target="_blank" rel="noreferrer">kits de cautín recomendados de UNIT Electronics</a>.</p>
-          <h3 className={s.h}>Tres reglas</h3>
-          <ol className={s.rules}>
-            {RULES.map((rule) => <li key={rule.n}><strong>{rule.title}</strong><span>{rule.text}</span></li>)}
-          </ol>
-          <details className={s.details}><summary>Alimentación y voltajes</summary><ul className={s.list}>{VALIDATE.map((item) => <li key={item}>{item}</li>)}</ul></details>
+          <p className={s.lead}>Elige qué quieres probar. También puedes tocar un módulo en la casa 3D.</p>
+          <ul className={s.quickParts} aria-label="Pruebas de la Smart Home">
+            {QUICK_PARTS.map(({ id, label }) => (
+              <li key={id}>
+                <button type="button" onClick={() => onPart(id)}>
+                  <img src={partPhoto(id)} alt="" />
+                  <span>{label}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+          <label className={s.partPicker}>
+            <span>Todos los módulos</span>
+            <select value="" onChange={(event) => {
+              const part = BENCH.find((id) => id === event.target.value);
+              if (part) onPart(part);
+            }}>
+              <option value="" disabled>Selecciona un módulo</option>
+              {BENCH.map((id) => <option key={id} value={id}>{PART_INFO[id].name}</option>)}
+            </select>
+          </label>
+          <a className={s.primary} href="#paso/armado-8">Montar y conectar módulos</a>
+          <p className={s.note}>Monta los módulos que tengas a mano y deja espacio para agregar los demás después.</p>
+          <details className={s.details}>
+            <summary>Herramientas y reglas de conexión</summary>
+            <ul className={s.list}>{NEEDS.map((item) => <li key={item}>{item}</li>)}</ul>
+            <p><a href={SOLDERING_KITS} target="_blank" rel="noreferrer">Kits de cautín de UNIT Electronics</a></p>
+            <ul className={s.list}>{RULES.map((rule) => <li key={rule.n}>{rule.text}</li>)}</ul>
+            <ul className={s.list}>{VALIDATE.map((item) => <li key={item}>{item}</li>)}</ul>
+          </details>
         </>
       );
 
     case "programa":
       return (
         <>
-          <p className={s.note}>Carga el firmware con el shield desmontado. El <a href="#paso/shield-3v3">paso 3</a> muestra cómo adaptarlo a 3.3 V antes de montarlo.</p>
-          <p className={s.lead}>{FIRMWARE.intro}</p>
-          <p className={s.note}>{FIRMWARE.buttons}</p>
-          <p className={s.note}>En <strong>Cargar programa</strong>, usa <strong>RP2040 → Casa completa</strong>. Para Wi-Fi, selecciona <strong>ESP32 → Control por Wi-Fi</strong> y configura tu red antes de guardar.</p>
-          <p className={s.check}>{FIRMWARE.check}</p>
+          <ol className={s.numbered}>
+            <li>Con el Shield desmontado, conecta la DualMCU ONE por USB.</li>
+            <li>En <strong>Cargar programa</strong>, elige <strong>RP2040 → Casa completa</strong>.</li>
+          </ol>
+          <details className={s.details}>
+            <summary>Wi-Fi, botones y comprobación con la pantalla</summary>
+            <p>Para usar Wi-Fi, copia <strong>ESP32 → Control por Wi-Fi</strong> y configura tu red.</p>
+            <p>{FIRMWARE.buttons}</p>
+            <p>{FIRMWARE.check}</p>
+          </details>
         </>
       );
 
@@ -74,44 +157,63 @@ export function Lesson({ step, onPart, onSelectModule }: Props) {
           </ol>
           <p className={s.note}>Con el puente, la fila V (pines rojos) y la bornera 5V del Shield quedan en 3.3 V. No conectes una fuente de 5 V a esa bornera; los periféricos que necesiten 5 V van con alimentación separada.</p>
           <Chips ids={["shield", "dualmcu"]} onPart={onPart} />
-          <h3 className={s.h}>Carga las pruebas de armado en el RP2040</h3>
-          <p>Si ya copiaste <strong>Casa completa</strong> desde <a href="#micropython/programas">MicroPython</a>, las pruebas están incluidas y puedes conectar el panel.</p>
-          <p><a href="#paso/shield-3v3/usb">Comprobar la conexión USB del RP2040</a></p>
-          <p className={s.note}>El mismo programa sirve durante el armado y después. Activa las pruebas al conectar el RP2040 en el panel de este paso, antes de instalar los módulos. Desconecta el USB y el eliminador para cada cambio de cableado. Vuelve a conectar el USB para probar. Deja el motor DC y el puente H desconectados durante estas pruebas.</p>
+          <details className={s.details}>
+            <summary>Preparar el RP2040 para las pruebas USB</summary>
+            <p><strong>Casa completa</strong> incluye las pruebas. Activa este modo con el puente H y el motor DC desconectados.</p>
+            <a href="#paso/shield-3v3/usb">Abrir preparación de pruebas USB</a>
+          </details>
         </>
       );
 
     case "armado-8":
       return (
         <>
-          <p className={s.lead}>Monta la pared Q, usa el PCA9685 para centrar el servo y después instala la puerta en la base A.</p>
-          <h3 className={s.h}>Monta y conecta la pared Q</h3>
-          <p className={s.tip}>{ORDER_TIP}</p>
+          <p className={s.lead}>Aquí quedan la DualMCU ONE, el Hub I2C y el PCA9685. El Hub reúne los cables I2C y el PCA9685 controla el servo.</p>
+          <h3 className={s.h}>Monta</h3>
           <ol className={s.numbered}>
-            {[...STARTER_MOUNT.wall.instructions, ...STARTER_MOUNT.wall.connections!].map((item) => <li key={item}>{item}</li>)}
+            <li>Desconecta el USB y el eliminador.</li>
+            <li>Atornilla la DualMCU ONE sobre los separadores de latón. Fija el Hub a su lado y el PCA9685 arriba, con la bornera a mano.</li>
           </ol>
-          <p className={s.note}>{STARTER_MOUNT.wall.hardware}</p>
-          <h4 className={s.h4}>Placa de expansión</h4>
-          <div className={s.mountReferences}>
-            <figure>
-              <ExpandableImage src={img("armado/8-4.webp")} title="Sensor Shield V5 montado sobre la DualMCU ONE" />
-              <figcaption>Sensor Shield V5 sobre la DualMCU ONE</figcaption>
-            </figure>
-          </div>
-          <h3 className={s.h}>Centra el servo en CH0</h3>
+          <AssemblyReferences step={STARTER_MOUNT.wall} />
+          <details className={s.details} open>
+            <summary>Conecta la pared Q</summary>
+            <p className={s.warn}>Antes de instalar el Shield, <a href="#paso/shield-3v3">adáptalo y verifica que entregue 3.3 V</a>.</p>
+            <ol className={s.numbered}>
+              {STARTER_MOUNT.wall.instructions.slice(2).map((item) => <li key={item}>{item}</li>)}
+              {STARTER_MOUNT.wall.connections?.map((item) => <li key={item}>{item}</li>)}
+            </ol>
+            <ModuleActions modules={[PART_INFO.pca.module!]} onSelectModule={onSelectModule} />
+            <Chips ids={["dualmcu", "shield", "hub"]} onPart={onPart} />
+          </details>
+          <details className={s.details}>
+            <summary>Tornillería</summary>
+            <p>{STARTER_MOUNT.wall.hardware}</p>
+          </details>
+        </>
+      );
+
+    case "armado-2":
+      return (
+        <>
+          <h3 className={s.h}>1. Centra el servo</h3>
           <p className={s.note}>{SERVO_POWER_NOTE}</p>
           <ol className={s.numbered}>
             <li>{SERVO_CENTERING[0]}</li>
-            <li>Pulsa <strong>Conectar RP2040 por USB</strong> arriba del mapa. En <strong>Prueba USB</strong> verás la consola y el botón <strong>Ejecutar prueba</strong>. Verifica VCC y V+ con un multímetro. En <strong>PCA9685</strong>, ejecuta <code>i2c.py</code> y verifica que aparezca la dirección <code>0x40</code>. Con el brazo desmontado, elige <strong>Servo SG90</strong> y ejecuta <code>puerta.py</code>. El programa termina en la posición cerrada.</li>
-            <li>Desconecta el USB, el eliminador y cualquier fuente del servo. Conserva la posición del eje para montar el brazo con la puerta cerrada.</li>
+            <li>Verifica VCC y V+ del PCA9685 con un multímetro.</li>
+            <li>Con el brazo suelto, abre la prueba del servo y ejecuta <code>puerta.py</code>. Espera a que vuelva a la posición cerrada.</li>
+            <li>Desconecta el USB y todas las fuentes. Conserva la posición del eje.</li>
           </ol>
-          <p className={s.warn}>{SERVO.fail}</p>
-          <h3 className={s.h}>Instala la puerta en la base A</h3>
+          <button type="button" className={s.primary} onClick={() => onSelectModule("servo", true)}>Abrir prueba USB del servo</button>
+          <h3 className={s.h}>2. Monta la puerta en la base A</h3>
           <ol className={s.numbered}>
             {[...STARTER_MOUNT.base.instructions, ...STARTER_MOUNT.base.connections!].map((item) => <li key={item}>{item}</li>)}
           </ol>
-          <p className={s.note}>{STARTER_MOUNT.base.hardware}</p>
-          <Chips ids={["dualmcu", "shield", "hub", "pca", "servo"]} onPart={onPart} />
+          <AssemblyReferences step={STARTER_MOUNT.base} />
+          <details className={s.details}>
+            <summary>Tornillería y ajuste de la puerta</summary>
+            <p>{STARTER_MOUNT.base.hardware}</p>
+            <p>{SERVO.fail}</p>
+          </details>
         </>
       );
 
@@ -119,7 +221,7 @@ export function Lesson({ step, onPart, onSelectModule }: Props) {
       return (
         <>
           <p className={s.lead}>Deja la planta alta y el panel trasero B abiertos y mantén todo desenchufado mientras revisas los cables.</p>
-          <p className={s.lead}>Elige un módulo o toca una fila del Shield para abrir su programa junto al mapa. Usa Cableado para revisar cada pin. Conecta por USB cuando hayas terminado de cablear.</p>
+          <p>Elige un módulo instalado y compara sus cables con el mapa.</p>
           <p className={s.note}>{CHECKLIST_NOTE}</p>
           <Checklist readyText="Conexiones revisadas. Ya puedes cerrar la casa." />
           <p className={s.note}>D0 y D1 quedan libres (enlace ESP32 ↔ RP2040). D2 y D3 son del bus I2C. <a href="#diagnostico">Conexiones delicadas</a></p>
@@ -130,13 +232,28 @@ export function Lesson({ step, onPart, onSelectModule }: Props) {
     case "enciende":
       return (
         <>
-          <p className={s.lead}>Con las conexiones revisadas y la casa cerrada, realiza la primera prueba.</p>
-          <h3 className={s.h}>Primera prueba</h3>
-          <p className={s.note}>Abre <a href="#paso/enciende/usb">Activar la demo completa</a> y conecta el RP2040. Si sigue en modo de armado, pulsa <strong>Terminar pruebas y abrir Control de la casa</strong>. Si ya está en modo normal, pulsa <strong>Abrir Control de la casa</strong>. Desconecta el USB y prepara la alimentación del kit antes de conectar o probar el motor DC.</p>
-          <ol className={s.numbered}>{FIRST_TEST.map((item) => <li key={item}>{item}</li>)}</ol>
-          <p className={s.note}>¿Algo no responde? Revisa el <a href="#diagnostico">diagnóstico</a>.</p>
-          <h3 className={s.h}>Futuras ampliaciones</h3>
-          <ul className={s.list}>{FUTURE_MODULES.map((item) => <li key={item}>{item}</li>)}</ul>
+          <p className={s.lead}>Prueba los módulos que hayas instalado, uno a la vez.</p>
+          <p>Si activaste el modo de armado, <a href="#paso/enciende/usb">abre la demo completa</a> y termina las pruebas USB antes del primer encendido.</p>
+          <ol className={s.numbered}>
+            <li>Revisa el cableado y alimenta la DualMCU ONE con el eliminador del kit.</li>
+            <li>Prueba una función que hayas montado. Por ejemplo, acerca una tarjeta si instalaste el lector RFID o pulsa el encoder si instalaste la puerta.</li>
+            <li>Si algo se calienta, huele a quemado o la pantalla parpadea, desconecta la alimentación y vuelve al <a href="#paso/conexiones">checklist</a>.</li>
+          </ol>
+          <section className={s.stepWiring} aria-labelledby="prueba-ventilador">
+            <h3 className={s.h} id="prueba-ventilador">Prueba el ventilador</h3>
+            <p>El motor se prueba al final, con la casa armada. Necesita <strong>el eliminador de 12 V y el cable USB conectados al mismo tiempo</strong>: solo con el USB, el motor consume demasiado y la placa se reinicia.</p>
+            <ol className={s.numbered}>
+              <li>Conecta el eliminador de 12 V al jack de la DualMCU ONE.</li>
+              <li>Conecta el cable USB‑C a la computadora.</li>
+              <li>Despeja la hélice y pulsa <strong>Probar</strong>.</li>
+            </ol>
+            <ModuleActions modules={[PART_INFO.motor.module!]} onSelectModule={onSelectModule} atEnd />
+          </section>
+          <p><a href="#diagnostico">Diagnóstico</a></p>
+          <details className={s.details}>
+            <summary>Futuras ampliaciones</summary>
+            <ul className={s.list}>{FUTURE_MODULES.map((item) => <li key={item}>{item}</li>)}</ul>
+          </details>
         </>
       );
   }
@@ -144,39 +261,31 @@ export function Lesson({ step, onPart, onSelectModule }: Props) {
   const a = step.assembly;
   if (!a) return null;
   const modules = a.modules?.map((id) => PART_INFO[id].module!);
-  const hasWiring = Boolean(a.connections?.length || modules?.length);
 
   return (
     <>
-      {hasWiring && (
-        <div className={s.assemblyHead}>
-          <h3 className={s.h}>Montaje</h3>
-          <button type="button" className={s.wireJump} onClick={() => {
-            wiringHeading.current?.focus({ preventScroll: true });
-            wiringHeading.current?.scrollIntoView({ block: "start" });
-          }}>Ver cableado del paso</button>
-        </div>
-      )}
+      <h3 className={s.h}>Monta</h3>
       <ol className={s.numbered}>{a.instructions.map((item) => <li key={item}>{item}</li>)}</ol>
-      {hasWiring && (
-        <section className={s.stepWiring} aria-labelledby="step-wiring">
-          <h3 id="step-wiring" ref={wiringHeading} tabIndex={-1}>Cableado de este paso</h3>
-          {a.connections && <ul className={s.list}>{a.connections.map((item) => <li key={item}>{item}</li>)}</ul>}
-          {modules?.map((module) => (
-            <button key={module.id} type="button" className={s.moduleWiring} onClick={() => {
-              onSelectModule(module.id);
-              const pinout = document.getElementById("assembly-pinout");
-              pinout?.focus({ preventScroll: true });
-              pinout?.scrollIntoView({ block: "nearest" });
-            }}>
-              <span>{module.name}<small>{module.where}</small></span>
-            </button>
-          ))}
-          {a.wiring === "control" && <Chips ids={["dualmcu", "hub", "shield"]} onPart={onPart} />}
-        </section>
-      )}
-      {a.hardware && <div className={s.hardware}><span className={s.tag}>Tornillería</span><p>{a.hardware}</p></div>}
       {a.note && <p className={s.note}>{a.note}</p>}
+      <AssemblyReferences step={a} />
+      {(a.connections?.length || modules?.length) ? (
+        <section className={s.stepWiring} aria-labelledby={`conecta-${a.id}`}>
+          <h3 className={s.h} id={`conecta-${a.id}`}>Conecta y prueba</h3>
+          <p className={s.warn}>Desconecta el USB y el eliminador antes de mover cables.</p>
+          {a.connections && <ul className={s.list}>{a.connections.map((item) => <li key={item}>{item}</li>)}</ul>}
+          {!!modules?.length && <ModuleActions modules={modules} onSelectModule={onSelectModule} />}
+        </section>
+      ) : null}
+      {!!modules?.length && (
+        <details className={s.details}>
+          <summary>Aprende y prueba</summary>
+          <ul className={s.list}>{modules.map((module) => (
+            <li key={module.id}><strong>{module.name}.</strong> {module.summary} {module.test}</li>
+          ))}</ul>
+          <p>Para una prueba USB, pulsa <strong>Probar</strong> junto al módulo en <strong>Conecta y prueba</strong>.</p>
+        </details>
+      )}
+      {a.hardware && <details className={s.details}><summary>Tornillería</summary><p>{a.hardware}</p></details>}
     </>
   );
 }

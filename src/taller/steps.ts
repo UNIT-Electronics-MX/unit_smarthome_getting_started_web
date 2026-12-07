@@ -1,4 +1,5 @@
 import { ASSEMBLY_STEPS, type AssemblyStep } from "@/features/assembly/assemblySteps";
+import { STRUCTURE_PATHS } from "@/content/physicalAssembly";
 import { MODULES, img, type ModuleId, type ModuleInfo } from "@/content/kit";
 import type { PartKey } from "@/content/partImages";
 import { STEP_VIEW } from "./house";
@@ -7,9 +8,8 @@ import type { View } from "./iso";
 export type Phase = "Prepara" | "Arma y conecta" | "Revisa";
 
 export type Stage =
-  | { kind: "parts" }
   | { kind: "board" }
-  | { kind: "house"; assembled: readonly number[]; view: View; lit?: boolean }
+  | { kind: "house"; assembled: readonly number[]; view: View; lit?: boolean; structure?: readonly string[] }
   | { kind: "reference"; images: readonly StageImage[] }
   | { kind: "shield" };
 
@@ -29,19 +29,18 @@ export interface Step {
 const CONNECTIONS: Step = { id: "conexiones", phase: "Revisa", title: "Revisa las conexiones", stage: { kind: "shield" } };
 export const STARTER_MOUNT = {
   wall: ASSEMBLY_STEPS.find(({ id }) => id === "8")!,
-  base: ASSEMBLY_STEPS[0],
+  base: ASSEMBLY_STEPS.find(({ id }) => id === "2")!,
 };
 
-const starterAssembly: AssemblyStep = {
-  ...STARTER_MOUNT.wall,
-  title: "Pared Q, base y servo",
-  modules: ["pca", "servo"],
-};
-const buildOrder = [starterAssembly, ...ASSEMBLY_STEPS.filter(({ id }) => id !== "8" && id !== "2")];
-const houseSteps = [Number(STARTER_MOUNT.base.id), ...buildOrder.map(({ id }) => Number(id))];
+const buildOrder = ASSEMBLY_STEPS;
+const houseSteps = buildOrder.map(({ id }) => Number(id));
 
 export const STEPS: Step[] = [
-  { id: "piezas", phase: "Prepara", title: "Reúne las piezas", stage: { kind: "parts" } },
+  { id: "piezas", phase: "Prepara", title: "Explora la Smart Home", stage: { kind: "house", assembled: houseSteps, view: "front", lit: true } },
+  {
+    id: "estructura", phase: "Prepara", title: "Estructura sin sensores",
+    stage: { kind: "house", assembled: [], view: "front", structure: STRUCTURE_PATHS },
+  },
   { id: "programa", phase: "Prepara", title: "Carga el programa", stage: { kind: "board" } },
   {
     id: "shield-3v3", phase: "Prepara", title: "Adapta el Shield a 3.3 V",
@@ -57,7 +56,7 @@ export const STEPS: Step[] = [
     const closing = i === buildOrder.length - 1;
     const step: Step = {
       id: `armado-${assembly.id}`, phase: closing ? "Revisa" : "Arma y conecta", title: assembly.title, assembly,
-      stage: { kind: "house", assembled: houseSteps.slice(0, i + 2), view: STEP_VIEW[n] ?? "front" },
+      stage: { kind: "house", assembled: houseSteps.slice(0, i + 1), view: STEP_VIEW[n] ?? "front" },
     };
     return closing ? [CONNECTIONS, step] : [step];
   }),
@@ -70,7 +69,7 @@ export const STEPS: Step[] = [
 ];
 
 export const stepIndex = (id: string | undefined) => {
-  const current = id === "servo" || id === "armado-2" ? "armado-8" : id;
+  const current = id === "servo" ? "armado-2" : id?.startsWith("estructura-") ? "estructura" : id;
   return Math.max(0, STEPS.findIndex((step) => step.id === current));
 };
 

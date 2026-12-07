@@ -1,18 +1,27 @@
+import { useState } from "react";
+import { CASA_ALL_STEPS, CASA_PART_NODES } from "@/content/casa";
 import { CAD_MODELS, COMPONENT_CAD } from "@/content/cad";
 import { img } from "@/content/kit";
 import { partImage, partPhoto } from "@/content/partImages";
+import { HubConnection } from "@/features/assembly/AssemblyConnections";
 import { CadModelButton } from "@/features/cad/CadBrowser";
 import { PcaInputWiring } from "@/features/pinmap/PinoutDetail";
 import { WiringDiagram } from "@/features/pinmap/WiringDiagram";
+import { MicroPythonPage } from "@/features/micropython/MicroPythonPage";
+import { ManualDialog } from "@/ui/ManualDialog";
 import { ExpandableImage } from "@/ui/ExpandableImage";
+import { Casa3D } from "./Casa3D";
 import { Board, BOARD_H, BOARD_W } from "./Board";
 import { PART_INFO, STEPS, type PartId } from "./steps";
 import s from "./Lesson.module.css";
 
 /** Ficha de una pieza: reemplaza la lección mientras está abierta (Atrás o Esc regresa). */
-export function PartView({ id, currentStep, onBack, onGo }: { id: PartId; currentStep: string; onBack: () => void; onGo: (stepId: string) => void }) {
+export function PartView({ id, currentStep, onBack }: { id: PartId; currentStep: string; onBack: () => void }) {
+  const [showTest, setShowTest] = useState(false);
+  const [showConnections, setShowConnections] = useState(false);
   const part = PART_INFO[id];
   const module = part.module;
+  const testModule = module?.id ?? (id === "hub" ? "pca" : undefined);
   const model = module && CAD_MODELS.find(({ id }) => id === COMPONENT_CAD[module.id]);
   const photo = partPhoto(part.art) ?? partImage(part.art)?.src;
   const extra = id === "shield"
@@ -20,11 +29,12 @@ export function PartView({ id, currentStep, onBack, onGo }: { id: PartId; curren
     : id === "motor"
       ? { src: partPhoto("dcmotor"), title: "Motor DC con hélice" }
       : undefined;
-  const mount = STEPS.findIndex((step) => step.id === part.step);
+  const mount = STEPS.find((step) => step.id === part.step);
   return (
     <>
       <button type="button" className={s.back} onClick={onBack}><span aria-hidden="true">←</span> Volver al paso <kbd>Esc</kbd></button>
-      <h2 className={s.partName} id="part-name">{part.name}</h2>
+      <h2 className={s.partName} id="part-name" tabIndex={-1}>{part.name}</h2>
+      <button type="button" className={s.wiringAction} aria-haspopup="dialog" onClick={() => setShowConnections(true)}>Ir a conexiones</button>
       <div className={s.partHead}>
         {photo
           ? <ExpandableImage src={photo} title={id === "motor" ? "Puente H MX1508" : part.name} compact />
@@ -35,21 +45,50 @@ export function PartView({ id, currentStep, onBack, onGo }: { id: PartId; curren
       <p className={s.lead}>{part.summary}</p>
       <h3 className={s.h}>Dónde va</h3>
       <p className={s.where}>{part.where}</p>
-      {module && (
-        <>
-          <h3 className={s.h}>Cableado</h3>
-          {module.id === "pca" ? <PcaInputWiring /> : <WiringDiagram module={module} />}
-          {module.danger && <p className={s.warn}>{module.danger}</p>}
-          {module.note && <p className={s.note}>{module.note}</p>}
-          <h3 className={s.h}>Cómo probarlo</h3>
-          <p>{module.test}</p>
-        </>
+      <h3 className={s.h}>Cómo probarlo</h3>
+      {module && <p>{module.test}</p>}
+      {id === "hub" && <p>Enchufa un periférico I2C que tengas a mano y ejecuta el escaneo. Busca 0x3C para la OLED, 0x38 para el AHT10 o 0x40 para el PCA9685.</p>}
+      {id === "dualmcu" && <p>Con MicroPython instalado, conecta la placa por USB y ejecuta «Hola, Smart Home». La consola debe mostrar tres líneas.</p>}
+      {id === "shield" && <p>Con el Shield adaptado, verifica con un multímetro que V dé 3.3 V respecto a G antes de conectar un módulo.</p>}
+      {(testModule || id === "dualmcu") && (
+        <div className={s.partActions}>
+          <a className={s.primary} href={`#codigo/${id}`}>Editar y probar código</a>
+          {testModule && <button className={s.back} type="button" aria-haspopup="dialog" onClick={() => setShowTest(true)}>Probar el módulo</button>}
+        </div>
       )}
-      {mount >= 0 && part.step !== currentStep && (
-        <button type="button" className={s.primary} onClick={() => onGo(part.step)}>Ir al paso {mount + 1}: {STEPS[mount]!.title}</button>
+      {id === "shield" && <a className={s.primary} href="#paso/shield-3v3">Ver cómo verificar el Shield</a>}
+      {showConnections && (
+        <ManualDialog title={`Conexiones de ${part.name}`} onClose={() => setShowConnections(false)}>
+          <div className={s.connectionPreview}>
+            <div className={s.connectionModel}>
+              <Casa3D compact assembled={CASA_ALL_STEPS} focus={CASA_PART_NODES[id]} label={`Ubicación de ${part.name} en la casa`} />
+            </div>
+            <div className={s.connectionDetails}>
+              <p className={s.where}>{part.where}</p>
+              {module?.id === "pca" ? <PcaInputWiring /> : module ? <WiringDiagram module={module} /> : null}
+              {(id === "hub" || id === "dualmcu") && <HubConnection />}
+              {id === "dualmcu" && <p>El USB-C se usa para programar y probar. La alimentación de 12 V entra por el jack de la placa.</p>}
+              {id === "shield" && <p>Encaja el Shield sobre la DualMCU ONE después de <a href="#paso/shield-3v3">adaptarlo a 3.3 V</a>.</p>}
+              {module?.danger && <p className={s.warn}>{module.danger}</p>}
+              {module?.note && <p className={s.note}>{module.note}</p>}
+              {mount && part.step !== currentStep && (
+                <a className={s.primary} href={`#paso/${part.step}`}>Ver paso de montaje</a>
+              )}
+            </div>
+          </div>
+        </ManualDialog>
       )}
+      {showTest && testModule && (
+        <ManualDialog title={`Prueba de ${part.name}`} onClose={() => setShowTest(false)}>
+          {module?.danger && <p className={s.warn}>{module.danger}</p>}
+          {id === "motor" && <p className={s.warn}>El ventilador se prueba con la casa terminada: conecta el eliminador de 12 V y el USB al mismo tiempo, o la placa se reiniciará.</p>}
+          <MicroPythonPage manifest={null} view="programas" module={testModule}
+            onShowWiring={() => { setShowTest(false); setShowConnections(true); }} />
+        </ManualDialog>
+      )}
+
     </>
   );
 }
 
-export const isPartId = (value: string | undefined): value is PartId => !!value && value in PART_INFO;
+export const isPartId = (value: string | undefined): value is PartId => !!value && Object.hasOwn(PART_INFO, value);

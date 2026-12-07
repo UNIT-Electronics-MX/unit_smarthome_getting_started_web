@@ -1,138 +1,138 @@
-import { lazy, Suspense, useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
+import { STRUCTURE_PARTS, type StructureSelection } from "@/content/physicalAssembly";
 import { CASA_PART_NODES } from "@/content/casa";
-import { type ModuleId } from "@/content/kit";
-import { MicroPythonPage } from "@/features/micropython/MicroPythonPage";
+import type { ModuleId } from "@/content/kit";
 import { ShieldBoard } from "@/features/pinmap/ShieldBoard";
 import { DiagramScaleControls, type DiagramScale } from "@/ui/DiagramViewport";
-import { ConnectionPanel } from "./ConnectionStage";
+import { Casa3D, type ModelStatus } from "./Casa3D";
 import { PcaChannelMap, usesPcaChannelMap } from "./PcaChannelMap";
-import connectionStyles from "./ConnectionStage.module.css";
+import { PartsStage } from "./Stages";
 import { HouseStage } from "./HouseStage";
 import { PART_INFO, partIdOf, type PartId, type Stage } from "./steps";
 import s from "./Taller.module.css";
 import layout from "./Stages.module.css";
 
-type Main = "montaje" | "ilustracion" | "shield" | "pca";
+type ViewMode = "montaje" | "ilustracion" | "shield" | "pca" | "piezas";
 
-const Casa3D = lazy(() => import("./Casa3D").then(({ Casa3D }) => ({ default: Casa3D })));
+const SLOW_LOAD_MS = 4000;
 
-const STARTER_FOCUS = ["pca", "servo"].flatMap((id) => CASA_PART_NODES[id] ?? []);
-
-export function AssemblyStage({ stepId, stage, title, focus, moduleIds, selected, onSelect, onPick, testInPanel, openCode, connectionTarget }: {
+export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick }: {
   stepId: string;
   stage: Extract<Stage, { kind: "house" }>;
   title: string;
-  /** Pieza abierta en la ficha que determina el pinout visible. */
   focus?: PartId;
-  moduleIds?: readonly ModuleId[];
-  selected?: ModuleId;
-  onSelect: (id: ModuleId) => void;
+  moduleId?: ModuleId;
   onPick: (id: PartId) => void;
-  testInPanel?: boolean;
-  openCode?: boolean;
-  connectionTarget?: HTMLElement | null;
 }) {
-  const defaultView = moduleIds?.length ? "shield" : "ilustracion";
-  const [codeVisible, setCodeVisible] = useState(true);
-  useEffect(() => { if (openCode) setCodeVisible(true); }, [openCode]);
-  const mapButton = useRef<HTMLButtonElement>(null);
-  const [display, setDisplay] = useState<{ step: string; main: Main; flipped: boolean; scale: DiagramScale; hover?: string }>({
-    step: stepId, main: defaultView, flipped: false, scale: 100,
-  });
-  const current: typeof display = display.step === stepId ? display : { step: stepId, main: defaultView, flipped: false, scale: 100 };
-  const { main, flipped, scale, hover } = current;
-  const setHover = (next?: string) => setDisplay({ ...current, hover: next });
-  const setScale = (next: DiagramScale) => setDisplay({ ...current, scale: next });
+  const home = stepId === "piezas";
+  const [preferIllustration, setPreferIllustration] = useState(false);
+  const [modelStatus, setModelStatus] = useState<ModelStatus>("loading");
+  const [slowLoad, setSlowLoad] = useState(false);
+  const initial = { step: stepId, mode: (preferIllustration && !stage.structure ? "ilustracion" : "montaje") as ViewMode, flipped: false, scale: 100 as DiagramScale };
+  const [display, setDisplay] = useState(initial);
+  const current = display.step === stepId ? display : initial;
+  const { flipped, scale } = current;
+  const [installedPart, setInstalledPart] = useState<PartId>();
+  const selectedPart = home && focus ? PART_INFO[focus] : undefined;
+  const canSeparate = Boolean(selectedPart && focus && CASA_PART_NODES[focus]?.length);
+  const [structureSelection, setStructureSelection] = useState<StructureSelection>();
+  const [structureSeparated, setStructureSeparated] = useState(false);
+  const structurePart = stage.structure && STRUCTURE_PARTS.find(({ path }) => path === structureSelection?.path);
+  const separated = stage.structure ? Boolean(structurePart && structureSeparated) : canSeparate && installedPart !== focus;
+
+  function pickStructure(selection: StructureSelection | undefined) {
+    setStructureSelection(selection);
+    setStructureSeparated(Boolean(selection));
+  }
+  const requestedMode = selectedPart && current.mode === "piezas" ? "montaje" : current.mode;
+  const failed = requestedMode === "montaje" && modelStatus === "error";
+  const mode = failed ? "ilustracion" : requestedMode;
+
+  useEffect(() => { setInstalledPart(undefined); }, [focus]);
+
+  useEffect(() => {
+    if (mode !== "montaje" || modelStatus !== "loading") return;
+    const timeout = window.setTimeout(() => setSlowLoad(true), SLOW_LOAD_MS);
+    return () => window.clearTimeout(timeout);
+  }, [mode, modelStatus]);
+
+  function selectMode(next: ViewMode) {
+    if (next === "montaje" || next === "ilustracion") setPreferIllustration(next === "ilustracion");
+    if (mode === "montaje" || next === "montaje") {
+      setModelStatus("loading");
+      setSlowLoad(false);
+    }
+    setDisplay({ ...current, mode: next });
+  }
   const view = flipped ? (stage.view === "front" ? "back" : "front") : stage.view;
-  const modules = moduleIds?.map((id) => PART_INFO[id].module!) ?? [];
-  const module = modules.find(({ id }) => id === focus) ?? modules.find(({ id }) => id === selected) ?? modules[0];
-  const starter = moduleIds?.includes("pca") && moduleIds.includes("servo");
-  const pcaMap = usesPcaChannelMap(module?.id);
-  const showingMap = main === "shield" || main === "pca";
-  const mapLabel = main === "pca" ? "Mapa del PCA9685" : "Mapa del Shield";
-  const focusedPart = focus ?? (starter ? undefined : module?.id);
-  const focusNodes = focusedPart ? CASA_PART_NODES[focusedPart] ?? [] : starter ? STARTER_FOCUS : [];
+  const module = moduleId ? PART_INFO[moduleId].module : undefined;
+  const mapModule = moduleId;
 
-  const show = (next: Main) => {
-    setDisplay({ ...current, main: next, hover: undefined });
-  };
-
-  const rotate = (
-    <button type="button" className={s.tool} aria-pressed={flipped} aria-label="Girar la vista"
-      onClick={() => setDisplay({ ...current, flipped: !flipped, hover: undefined })}>
-      Girar
-    </button>
-  );
-  const views = (
-    <div className={s.viewSwitch} role="group" aria-label="Vista del paso">
-      {module && <button ref={mapButton} type="button" className={s.tool} aria-pressed={main === "shield"} onClick={() => show("shield")}>Mapa del Shield</button>}
-      {pcaMap && <button type="button" className={s.tool} aria-pressed={main === "pca"} onClick={() => show("pca")}>{starter ? "PCA9685 y servo" : "Mapa del PCA9685"}</button>}
-      {!module && main === "montaje" && (
-        <button type="button" className={s.tool} onClick={() => show("ilustracion")}>Volver al paso</button>
-      )}
-      {!module && main === "ilustracion" && (
-        <button type="button" className={s.tool} onClick={() => show("montaje")}>Montaje 3D del paso</button>
-      )}
-    </div>
-  );
-  const illustration = (
-    <HouseStage assembled={stage.assembled} view={view} scale={main === "ilustracion" ? scale : undefined} lit={stage.lit} highlight={!stage.lit}
-      onPick={(pick) => onPick(partIdOf(pick))} onHover={setHover}
-      label={`Montaje hasta ${title}, vista ${view === "front" ? "de frente" : "desde atrás"}`} />
-  );
-  const hint = hover ?? (stage.lit ? "Kit en funcionamiento" : "En amarillo, las piezas nuevas.");
   return (
-    <div className={layout.reference} data-preview={module ? true : undefined} data-split={module ? true : undefined}>
-      <section className={s.expandedModel} aria-label={showingMap ? mapLabel : main === "montaje" ? "Montaje 3D del paso" : "Ilustración de montaje"}>
-        <header className={s.modelToolbar}>
-          {views}
-          {!showingMap && rotate}
-          {main === "ilustracion" && <DiagramScaleControls scale={scale} onScale={setScale} />}
-        </header>
-        <div className={showingMap ? connectionStyles.assemblyMapWithPreview : s.modelCanvas}>
-          {showingMap
-            ? <>
-                <div className={connectionStyles.assemblyMap}>
-                  {main === "pca" ? <PcaChannelMap module={starter ? "servo" : module?.id} /> : <ShieldBoard fit module={module} />}
-                </div>
-                <button type="button" className={`${s.tool} ${connectionStyles.assemblyThumbnail}`} onClick={() => {
-                  show("montaje");
-                  mapButton.current?.focus({ preventScroll: true });
-                }}>
-                  <span className={connectionStyles.assemblyThumbnailImage} aria-hidden="true">
-                    <HouseStage assembled={stage.assembled} view={view} lit={stage.lit} highlight={!stage.lit} label={title} />
-                  </span>
-                  <span>Montaje de este paso<small>{title}</small></span>
-                </button>
-              </>
-            : main === "montaje"
-              ? <Suspense fallback={<p role="status">Cargando montaje 3D…</p>}>
-                  <Casa3D assembled={stage.assembled} current={stage.lit || starter ? undefined : stage.assembled.at(-1)}
-                    focus={focusNodes} back={view === "back"} label={`Montaje 3D hasta ${title}`} />
-                </Suspense>
-              : illustration}
+    <div className={layout.reference}>
+      <section className={s.assemblyCanvas} aria-label="Vista del paso">
+        <div className={s.modelCanvas} data-view={mode}>
+          {mode === "montaje" && (
+            <Casa3D assembled={stage.assembled} structure={stage.structure} current={stage.lit || stepId === "armado-9" ? undefined : stage.assembled.at(-1)}
+              focus={focus ? CASA_PART_NODES[focus] : undefined} separated={separated}
+              structureSelection={stage.structure ? structureSelection : undefined} onPickStructure={stage.structure ? pickStructure : undefined} onPick={stage.structure ? undefined : onPick} onStatus={setModelStatus}
+              back={view === "back"} label={home ? "Casa con sensores en 3D" : stage.structure ? "Estructura sin sensores en 3D" : `Montaje 3D hasta ${title}`} />
+          )}
+          {mode === "ilustracion" && stage.structure && (
+            <p className={s.modelHint} role="status">El modelo de la estructura no pudo cargar. Selecciona Montaje 3D para volver a intentarlo.</p>
+          )}
+          {mode === "ilustracion" && !stage.structure && (
+            <HouseStage assembled={stage.assembled} view={view} scale={scale} lit={stage.lit} highlight={!stage.lit}
+              onPick={(pick) => onPick(partIdOf(pick))} label={`Ilustración de ${title}`} />
+          )}
+          {mode === "shield" && <ShieldBoard fit module={module} />}
+          {mode === "pca" && <PcaChannelMap module={mapModule} />}
+          {mode === "piezas" && <PartsStage onPick={onPick} />}
         </div>
-        {main === "ilustracion" && <p className={s.modelHint}>{hint}</p>}
+        <div className={s.canvasControls}>
+          {selectedPart && <strong className={s.viewerPart} role="status">{selectedPart.name}</strong>}
+          {mode === "montaje" && stage.structure && (
+            <label>
+              <span className="visually-hidden">Pieza de la estructura</span>
+              <select value={structureSelection?.path ?? ""} onChange={(event) => {
+                const path = event.target.value;
+                pickStructure(path ? { path } : undefined);
+              }}>
+                <option value="">Ver toda la estructura</option>
+                {STRUCTURE_PARTS.map(({ path, label }) => <option key={path} value={path}>{label}</option>)}
+              </select>
+            </label>
+          )}
+          {mode === "montaje" && (canSeparate || structurePart) && (
+            <button type="button" className={s.tool} onClick={() => {
+              if (structurePart) setStructureSeparated(!separated);
+              else setInstalledPart(separated ? focus : undefined);
+            }}>
+              {separated ? "Ver en su sitio" : "Separar pieza"}
+            </button>
+          )}
+          {(home || module || mode !== "montaje") && <label>
+            <span className="visually-hidden">Vista del montaje</span>
+            <select value={mode} onChange={(event) => selectMode(event.target.value as ViewMode)}>
+              <option value="montaje">Montaje 3D</option>
+              {mode === "ilustracion" && <option value="ilustracion">{stage.structure ? "Modelo no disponible" : "Ilustración de respaldo"}</option>}
+              {home && !selectedPart && <option value="piezas">Banco de piezas</option>}
+              {module && <option value="shield">Mapa del Shield</option>}
+              {(usesPcaChannelMap(mapModule) || mode === "pca") && <option value="pca">Mapa del PCA9685</option>}
+            </select>
+          </label>}
+          {!separated && (mode === "montaje" || mode === "ilustracion") && (
+            <button type="button" className={s.tool} onClick={() => setDisplay({ ...current, flipped: !flipped })}>
+              {home ? (flipped ? "Ver fachada" : "Ver parte trasera") : (flipped ? "Vista inicial" : "Vista opuesta")}
+            </button>
+          )}
+          {mode === "montaje" && !stage.structure && modelStatus === "loading" && slowLoad && (
+            <button type="button" className={s.tool} onClick={() => selectMode("ilustracion")}>Usar ilustración</button>
+          )}
+          {failed && !stage.structure && <span className={s.modelHint} role="status">No se pudo cargar el 3D. Se muestra la ilustración.</span>}
+          {mode === "ilustracion" && !stage.structure && <DiagramScaleControls scale={scale} onScale={(next) => setDisplay({ ...current, scale: next })} />}
+        </div>
       </section>
-      {module && (
-        <ConnectionPanel module={module} onPart={onPick} assembly
-          code={testInPanel && (
-            <MicroPythonPage manifest={null} view="programas" module={module.id} visible={codeVisible}
-              connectionTarget={connectionTarget} onConnect={() => setCodeVisible(true)} />
-          )}
-          codeVisible={testInPanel && codeVisible} onCodeChange={setCodeVisible}
-          picker={modules.length > 1 && (
-            <div className={connectionStyles.assemblyPicker} role="group" aria-label="Componente para conectar y probar">
-              {modules.map(({ id, name }) => (
-                <button key={id} className={s.tool} type="button" aria-pressed={id === module.id} onClick={() => {
-                  onSelect(id);
-                  if (focus) onPick(id);
-                }}>{name}</button>
-              ))}
-            </div>
-          )}
-        />
-      )}
     </div>
   );
 }

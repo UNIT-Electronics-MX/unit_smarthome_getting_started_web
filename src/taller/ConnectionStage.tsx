@@ -20,16 +20,17 @@ const DESTINATIONS = [
 ] as const;
 const usedRows = SHIELD_ROWS.filter(({ pin }) => moduleAtShieldRow(pin)).map(({ pin }) => pin);
 
-export function ConnectionStage({ selected, onSelect, onPart, manifest, connectionTarget }: {
+export function ConnectionStage({ selected, onSelect, onPart, manifest, openTest }: {
   selected: ModuleId;
   manifest: FirmwareManifest | null;
-  connectionTarget?: HTMLElement | null;
+  openTest?: boolean;
   onSelect: (id: ModuleId) => void;
   onPart: (id: ModuleId) => void;
 }) {
   const module = MODULES.find(({ id }) => id === selected)!;
   const pcaMap = usesPcaChannelMap(selected);
   const [showPinout, setShowPinout] = useState(false);
+  const [showTest, setShowTest] = useState(openTest);
 
   return (
     <div className={s.stage}>
@@ -55,7 +56,6 @@ export function ConnectionStage({ selected, onSelect, onPart, manifest, connecti
       </div>
 
       <div className={s.panes}>
-        <MicroPythonPage manifest={manifest} view="programas" module={selected} connectionTarget={connectionTarget} />
         <section className={s.diagramPane} aria-label={`Conexiones de ${module.name}`}>
           <div className={s.diagramHead}>
             <h3>{module.name}</h3>
@@ -73,16 +73,20 @@ export function ConnectionStage({ selected, onSelect, onPart, manifest, connecti
                 }} />}
               </div>}
         </section>
+        <section className={s.optionalTest} aria-label="Pruebas USB">
+          <button type="button" className={buttons.button} aria-expanded={showTest} onClick={() => setShowTest((open) => !open)}>
+            {showTest ? "Ocultar prueba" : "Probar el módulo"}
+          </button>
+          {showTest && <MicroPythonPage manifest={manifest} view="programas" module={selected} onShowWiring={() => { setShowTest(false); setShowPinout(true); }} />}
+        </section>
       </div>
     </div>
   );
 }
 
-export function ConnectionPanel({ module, onPart, picker, assembly, code, codeVisible, onCodeChange }: {
+export function ConnectionPanel({ module, onPart, code, codeVisible, onCodeChange }: {
   module: ModuleInfo;
   onPart: (id: ModuleId) => void;
-  picker?: ReactNode;
-  assembly?: boolean;
   code?: ReactNode;
   codeVisible?: boolean;
   onCodeChange?: (show: boolean) => void;
@@ -96,13 +100,12 @@ export function ConnectionPanel({ module, onPart, picker, assembly, code, codeVi
     : <WiringDiagram module={module} />;
 
   return (
-    <aside id={assembly ? "assembly-pinout" : undefined} className={s.module} aria-labelledby={heading} tabIndex={assembly ? -1 : undefined} data-picker={picker ? true : undefined}>
-      {picker}
+    <aside className={s.module} aria-labelledby={heading}>
       <header className={s.moduleHead}>
-        <h3 id={heading}>{codeVisible ? "Pruebas de conexión" : module.id === "pca" ? "Conecta el PCA9685" : `Pinout · ${module.name}`}</h3>
+        <h3 id={heading}>{codeVisible ? `Prueba paso a paso · ${module.name}` : module.id === "pca" ? "Conecta el PCA9685" : `Pinout · ${module.name}`}</h3>
         {code && <div className={s.views} role="group" aria-label="Panel del módulo">
           <button type="button" className={buttons.button} aria-pressed={!codeVisible} onClick={() => onCodeChange?.(false)}>Cableado</button>
-          <button type="button" className={buttons.button} aria-pressed={!!codeVisible} onClick={() => onCodeChange?.(true)}>Prueba USB</button>
+          <button type="button" className={buttons.button} aria-pressed={!!codeVisible} onClick={() => onCodeChange?.(true)}>Probar</button>
         </div>}
       </header>
       <div key={module.id} className={s.pins} hidden={codeVisible} tabIndex={0} role="region" aria-label="Pinout y destino de cada cable">
@@ -112,7 +115,6 @@ export function ConnectionPanel({ module, onPart, picker, assembly, code, codeVi
         {module.note && <p className={s.note}>{module.note}</p>}
       </div>
       {code && <div className={s.pins} hidden={!codeVisible}>
-        <p className={s.note}>Desconecta la alimentación y el USB antes de cambiar el cableado.</p>
         {code}
       </div>}
       <footer className={s.actions} hidden={codeVisible}>

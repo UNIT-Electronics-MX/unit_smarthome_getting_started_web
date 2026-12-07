@@ -7,7 +7,7 @@ import { ExpandableImage } from "@/ui/ExpandableImage";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
 import { AssemblyWiringReview, HubConnection, ModuleWiring } from "./AssemblyConnections";
-import { ASSEMBLY_STEPS, type AssemblyStep } from "./assemblySteps";
+import { ASSEMBLY_STEPS, assemblyImage, type AssemblyStep } from "./assemblySteps";
 import s from "./AssemblyGuide.module.css";
 
 const stepLink = (id: string) => `#armado/${id}`;
@@ -29,10 +29,10 @@ export function AssemblyGuide({ stepId }: { stepId?: string }) {
 
       <nav className={s.index} aria-label="Índice de montaje">
         <ol start={2}>
-          {ASSEMBLY_STEPS.map((item) => (
+          {ASSEMBLY_STEPS.map((item, position) => (
             <li key={item.id}>
               <a className={buttons.catalogItem} href={stepLink(item.id)} aria-current={item.id === step.id ? "step" : undefined}>
-                <span className={s.stepNumber} aria-label={`Paso ${item.id}`}>{item.id.padStart(2, "0")}</span>
+                <span className={s.stepNumber} aria-label={`Paso ${position + 2}`}>{String(position + 2).padStart(2, "0")}</span>
                 {item.title}
               </a>
             </li>
@@ -42,24 +42,26 @@ export function AssemblyGuide({ stepId }: { stepId?: string }) {
       <label className={s.picker}>
         <span className="visually-hidden">Seleccionar paso de montaje</span>
         <select value={step.id} onChange={(event) => { window.location.hash = stepLink(event.target.value); }}>
-          {ASSEMBLY_STEPS.map((item) => <option key={item.id} value={item.id}>{`Paso ${item.id} · ${item.title}`}</option>)}
+          {ASSEMBLY_STEPS.map((item, position) => <option key={item.id} value={item.id}>{`Paso ${position + 2} · ${item.title}`}</option>)}
         </select>
       </label>
 
       <article className={s.stage} aria-labelledby="assembly-step-title">
         <header className={s.stageHead}>
           <div aria-live="polite" aria-atomic="true">
-            <span className={s.stepLabel}>Paso {step.id}</span>
+            <span className={s.stepLabel}>Paso {index + 2}</span>
             <h2 id="assembly-step-title">{step.title}</h2>
           </div>
           <nav className={s.controls} aria-label="Navegación del montaje">
-            <button type="button" className={buttons.button} onClick={() => {
-              const connections = document.getElementById("assembly-connections");
-              connections?.focus({ preventScroll: true });
-              connections?.scrollIntoView({ block: "start" });
-            }}>
-              Conexiones
-            </button>
+            {(step.modules?.length || step.wiring || step.connections || step.models?.length) ? (
+              <button type="button" className={buttons.button} onClick={() => {
+                const connections = document.getElementById("assembly-connections");
+                connections?.focus({ preventScroll: true });
+                connections?.scrollIntoView({ block: "start" });
+              }}>
+                Conexiones
+              </button>
+            ) : null}
             <a className={buttons.button} href={previous ? stepLink(previous.id) : "#servo"}>{previous ? "Anterior" : "Centrar servo"}</a>
             <a className={`${buttons.button} ${buttons.primary}`} href={next ? stepLink(next.id) : "#checklist"}>{next ? "Siguiente" : "Primer encendido"}</a>
           </nav>
@@ -69,7 +71,7 @@ export function AssemblyGuide({ stepId }: { stepId?: string }) {
       </article>
 
       <details className={`${buttons.disclosure} ${s.video}`}>
-        <summary>Video del montaje completo</summary>
+        <summary>Video de referencia del kit original</summary>
         <video src={img("armado.mp4")} controls muted playsInline preload="none" poster={img("casa3d.jpg")} aria-label="Animación del montaje completo" />
       </details>
     </section>
@@ -87,7 +89,7 @@ function AssemblyStage({ step }: { step: AssemblyStep }) {
         <div className={s.views}>
           {step.views.map((caption, view) => (
             <figure className={s.view} key={caption}>
-              <ExpandableImage src={img(`armado/${step.id}-${view + 1}.webp`)} title={caption} />
+              <ExpandableImage src={assemblyImage(step, view)} title={caption} />
               <figcaption>{caption}</figcaption>
             </figure>
           ))}

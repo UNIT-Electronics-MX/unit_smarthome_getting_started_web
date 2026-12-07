@@ -6,6 +6,7 @@ import { DeviceIcon } from "./DeviceIcon";
 import { EnvironmentCharts, type EnvironmentSample } from "./EnvironmentCharts";
 import { HouseView, type LampColors } from "./HouseView";
 import type { SerialNavigator, UsbPort } from "./usbPort";
+import { releasePort } from "@/features/micropython/connection";
 import { wifiPort } from "./wirelessPort";
 import { AssemblyTests } from "./AssemblyTests";
 import type { ModuleId } from "@/content/kit";
@@ -377,6 +378,8 @@ export function SerialPanel({ assembly }: { assembly?: { modules: readonly Modul
     try {
       port = await requestPort();
       if (session.closing) return;
+      // Si una prueba de MicroPython tiene abierto este mismo puerto, se libera primero.
+      await releasePort(port);
       await port.open({ baudRate: 115200 });
       opened = true;
       if (session.closing) return;
