@@ -26,6 +26,10 @@ examples/micropython/         programas y ejemplos para ESP32 y RP2040
 .github/workflows/deploy.yml  construye el sitio y publica en GitHub Pages
 ```
 
+## Base compartida
+
+`src/styles/` y los componentes comunes de `src/ui/` son iguales a los de la plantilla `unit_getting_started_template`. Lo propio de Smart Home está en `src/taller/`, `src/features/` y `src/content/`. Los cambios a la base se hacen primero en la plantilla, cuyo README explica las convenciones y cómo comparar las copias.
+
 ## MicroPython
 
 La sección **MicroPython** (`#micropython`) programa la casa desde Chrome o Edge de escritorio:

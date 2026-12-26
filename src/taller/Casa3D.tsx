@@ -2,9 +2,11 @@ import { createElement, useEffect, useRef, useState, type PointerEvent } from "r
 import { CASA_HIDDEN, CASA_PART_NODES, casaMatches, casaSegment, casaStepOf } from "@/content/casa";
 import type { StructureSelection } from "@/content/physicalAssembly";
 import { cadUrl } from "@/content/cad";
-import s from "./Casa3D.module.css";
+import s from "@/ui/Viewer.module.css";
 import type { PartId } from "./steps";
-import { FullscreenButton } from "./Fullscreen";
+import { FullscreenButton } from "@/ui/FullscreenButton";
+import { ViewerAxes } from "@/ui/ViewerAxes";
+import { ViewerLook, useViewerLook } from "@/ui/ViewerLook";
 
 // model-viewer no expone visibilidad ni cajas por nodo; usamos su escena de three.js interna.
 // Probado con @google/model-viewer 4.4.0 (versión fija en package.json). Si cambia, se muestra la casa completa.
@@ -233,6 +235,7 @@ export function Casa3D({ assembled, current, focus = [], back, label, onPick, on
   closeup?: boolean;
   onPickStructure?: (selection: StructureSelection) => void;
 }) {
+  const look = useViewerLook();
   const ref = useRef<HTMLElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const pointerStart = useRef<(Point & { id: number }) | null>(null);
@@ -344,11 +347,12 @@ export function Casa3D({ assembled, current, focus = [], back, label, onPick, on
   }
 
   return (
-    <div ref={stageRef} className={s.stage}
+    <div ref={stageRef} className={s.canvas} data-bg={look.background}
       onPointerDownCapture={startPick}
       onPointerUpCapture={pickPiece}
       onPointerCancelCapture={() => { pointerStart.current = null; }}>
-      {!compact && <FullscreenButton target={stageRef} />}
+      {!compact && <FullscreenButton target={stageRef} floating />}
+      {!compact && <ViewerLook />}
       {engine === "ready" && createElement("model-viewer", {
         ref,
         className: s.viewer,
@@ -362,11 +366,12 @@ export function Casa3D({ assembled, current, focus = [], back, label, onPick, on
         "interaction-prompt": "none",
         "shadow-intensity": focus.length || structureSelection ? ".3" : ".8",
         "shadow-softness": ".8",
-        exposure: "0.95",
+        exposure: look.exposure,
         "tone-mapping": "neutral",
         "environment-image": "neutral",
         loading: "eager",
       })}
+      {!compact && <ViewerAxes viewer={ref} ready={model === "ready"} below />}
       {model !== "ready" && (
         <p className={s.status} role="status">
           {status === "error" ? "3D no disponible" : compact ? "Cargando 3D…" : "Cargando la casa en 3D (5 MB)…"}

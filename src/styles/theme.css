@@ -1,0 +1,80 @@
+/*
+ * Tema UNIT compartido por todas las guías: fondo claro, tinta casi negra y naranja UNIT.
+ * Para un producto nuevo no edites este archivo. Si necesitas otro acento, redefine --accent* en su propio CSS.
+ *
+ * :not([data-theme]) anula el modo oscuro automático de tokens.css, que dejaría texto oscuro sobre fondo oscuro.
+ */
+:root:not([data-theme]),
+:root[data-theme] {
+  color-scheme: light;
+
+  /* Superficies y texto */
+  --bg: #f3f4f6;
+  --card: #ffffff;
+  --card-border: #e5e7eb;
+  --tile: #f9fafb;
+  --tile-border: #e5e7eb;
+  --line: #eceef1;
+  --warm-line: #d6dae0;
+  --track: #e5e7eb;
+  --ink: #111827;
+  --ink-soft: #1f2937;
+  --muted: #5b6270;
+  --faint: #8b919c;
+
+  /* Marca: acción principal, paso actual y selección */
+  --accent: #ff7900;
+  --accent-hover: #e56a00;
+  --accent-on: #fff;
+  --accent-ink: #8a3d00;
+  --accent-soft: #fff4ea;
+  --accent-line: #ffd6b0;
+
+  /* Estado: terminado y advertencia */
+  --green: #12805c;
+  --green-hi: #17a173;
+  --green-ink: #0c5c41;
+  --green-soft: #f1faf6;
+  --green-line: #cfe8dd;
+  --danger-ink: #7a1f14;
+  --danger-bg: #fde8e4;
+  --danger-line: #f3c2b9;
+
+  /* Visor 3D, código y elevación */
+  --viewer-bg: #edf0f2;
+  --code-block-bg: #111827;
+  --code-block-ink: #e5e7eb;
+  --shadow-card: 0 1px 2px rgb(17 24 39 / .04), 0 4px 16px rgb(17 24 39 / .05);
+  --shadow-lift: 0 2px 4px rgb(17 24 39 / .05), 0 12px 28px rgb(17 24 39 / .09);
+
+  /* Nombres anteriores que aún usan algunos componentes */
+  --navy: #111827;
+  --navy-hi: #1f2937;
+  --navy-deep: #0b0f17;
+  --yellow: var(--accent);
+  --yellow-hi: #ff9433;
+  --yellow-lo: var(--accent-hover);
+  --yellow-ink: var(--accent-on);
+  --unit-on-orange: var(--accent-on);
+  --surface: #ffffff;
+  --surface-quiet: var(--tile);
+  --line-strong: var(--warm-line);
+  --copper: #c25e00;
+  --copper-strong: #a34f00;
+  --copper-soft: #fff1e5;
+  --on-accent: #fff;
+
+  --font-body: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --font-head: "Inter", "Helvetica Neue", Arial, sans-serif;
+  --radius-s: 8px;
+  --radius-m: 10px;
+  --focus-ring: 2px solid var(--accent);
+}
+
+body {
+  padding: 0;
+  background:
+    radial-gradient(circle at 1px 1px, rgb(17 24 39 / .055) 1px, transparent 0) 0 0 / 22px 22px,
+    var(--bg);
+  font-size: 15.5px;
+}

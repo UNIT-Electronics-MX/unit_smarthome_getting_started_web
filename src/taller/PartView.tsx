@@ -15,11 +15,10 @@ import { Board, BOARD_H, BOARD_W } from "./Board";
 import { PART_INFO, STEPS, type PartId } from "./steps";
 import s from "./Lesson.module.css";
 
-/** Ficha de una pieza: reemplaza la lección mientras está abierta (Atrás o Esc regresa). */
-export function PartView({ id, currentStep, onBack, onLoadInViewer, connectionsInViewer = false }: {
+/** Ficha de una pieza: reemplaza la lección mientras está abierta. El título y el botón para volver están en la cabecera. */
+export function PartView({ id, currentStep, onLoadInViewer, connectionsInViewer = false }: {
   id: PartId;
   currentStep: string;
-  onBack: () => void;
   onLoadInViewer?: () => void;
   connectionsInViewer?: boolean;
 }) {
@@ -47,10 +46,6 @@ export function PartView({ id, currentStep, onBack, onLoadInViewer, connectionsI
   }
   return (
     <>
-      <button type="button" className={s.back} onClick={onBack}>
-        <span aria-hidden="true">←</span> {currentStep === "piezas" ? "Volver a módulos" : "Volver al paso"} <kbd>Esc</kbd>
-      </button>
-      <h2 className={s.partName} id="part-name" tabIndex={-1}>{part.name}</h2>
       {!connectionsInViewer && (
         <button type="button" className={s.wiringAction} aria-haspopup={opensViewer ? undefined : "dialog"} onClick={openConnections}>
           Ir a conexiones

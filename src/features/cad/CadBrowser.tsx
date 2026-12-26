@@ -7,6 +7,9 @@ import { MODULES } from "@/content/kit";
 import { AssemblyWiringReview, HubConnection, ModuleWiring } from "@/features/assembly/AssemblyConnections";
 import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
+import { ViewerAxes } from "@/ui/ViewerAxes";
+import { ViewerLook, useViewerLook } from "@/ui/ViewerLook";
+import viewerStyles from "@/ui/Viewer.module.css";
 import s from "./CadBrowser.module.css";
 
 interface ViewerElement extends HTMLElement {
@@ -22,7 +25,9 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
   const topOrbit = `${front}deg 1deg auto`;
   const [engine, setEngine] = useState<"loading" | "ready" | "error">("loading");
   const [model, setModel] = useState<"loading" | "ready" | "error">("loading");
-  const [dark, setDark] = useState(id === "casa");
+  // El MDF claro de la casa se distingue mejor sobre fondo oscuro.
+  const fallback = id === "casa" ? "oscuro" : undefined;
+  const look = useViewerLook(fallback);
   const ref = useRef<ViewerElement>(null);
 
   useEffect(() => {
@@ -67,10 +72,10 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
         <div className={s.controls} aria-label="Vistas del modelo">
           <button type="button" className={buttons.button} onClick={() => setView(startOrbit)} disabled={!ready}>Vista inicial</button>
           <button type="button" className={buttons.button} onClick={() => setView(topOrbit)} disabled={!ready}>Vista superior</button>
-          <button type="button" className={buttons.button} aria-pressed={dark} onClick={() => setDark((value) => !value)}>{dark ? "Fondo claro" : "Fondo oscuro"}</button>
         </div>
       </div>
-      <div className={s.stage} data-dark={dark || undefined}>
+      <div className={s.stage}><div className={viewerStyles.canvas} data-bg={look.background}>
+        <ViewerLook fallback={fallback} />
         {engine === "ready" && !failed && createElement("model-viewer", {
           ref,
           className: s.viewer,
@@ -80,6 +85,7 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
           "touch-action": "pan-y",
           "interaction-prompt": "none",
           "shadow-intensity": ".25",
+          exposure: look.exposure,
           "environment-image": "neutral",
           loading: "eager",
         }, id === "pca9685" ? <PcaPowerLabels /> : undefined)}
@@ -91,7 +97,8 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
             </p>
           </div>
         )}
-      </div>
+        <ViewerAxes viewer={ref} ready={ready} />
+      </div></div>
       {ready && <p className={s.help}>Arrastra para girar y usa el zoom para acercarte.</p>}
     </>
   );

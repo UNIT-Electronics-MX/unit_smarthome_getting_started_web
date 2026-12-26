@@ -104,13 +104,13 @@
 }
 
 .panel button.primary {
-  background: var(--navy);
-  border-color: var(--navy);
-  color: #fff;
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-on);
 }
 
 .panel button.primary:hover:enabled {
-  background: var(--navy-hi);
+  background: var(--accent-hover);
 }
 
 .charts {
@@ -391,9 +391,9 @@
 }
 
 .panel .assemblyResult button[aria-pressed="true"] {
-  border-color: var(--navy);
-  background: var(--navy);
-  color: #fff;
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--accent-on);
 }
 
 .viewport {

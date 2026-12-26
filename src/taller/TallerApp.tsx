@@ -1,7 +1,13 @@
+import { Topbar } from "@/ui/Topbar";
+import { StepHeader } from "@/ui/StepHeader";
+import { FullscreenButton } from "@/ui/FullscreenButton";
+import { ModelViewer } from "@/ui/ModelViewer";
+import ui from "@/ui/Shell.module.css";
 import { TEST_AT_END } from "@/features/micropython/moduleChecks";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { CASA_ALL_STEPS } from "@/content/casa";
 import { STRUCTURE_ASSEMBLY } from "@/content/physicalAssembly";
+import { cadUrl } from "@/content/cad";
 import { DELICATE, MODULES, REPO, SHOP, TROUBLE, WIKI, img, type ModuleId } from "@/content/kit";
 import { loadManifest, type FirmwareManifest } from "@/features/flasher/manifest";
 import { SerialPanel } from "@/features/serial/SerialPanel";
@@ -13,13 +19,12 @@ import { Casa3D } from "./Casa3D";
 import { AssemblyStage } from "./AssemblyStage";
 import { ConnectionPanel, ConnectionStage } from "./ConnectionStage";
 import { DualMcuLabels } from "./DualMcuLabels";
-import { FullscreenButton } from "./Fullscreen";
 import { Lesson } from "./Lesson";
 import { PartView, isPartId } from "./PartView";
 import { BoardStage, ReferenceStage } from "./Stages";
 import { PART_INFO, STEPS, stepIndex, type PartId } from "./steps";
 import { useProgress } from "./progress";
-import { StageTabs, Viewer3D } from "./Viewer3D";
+import { StageTabs } from "./StageTabs";
 import s from "./Taller.module.css";
 
 type Extra = "serial" | "micropython" | "codigo" | "diagnostico" | "modelos";
@@ -131,13 +136,13 @@ export function TallerApp() {
   useEffect(() => {
     const lesson = lessonRef.current;
     lesson?.scrollTo({ top: 0 });
-    if (part) lesson?.querySelector<HTMLElement>("#part-name")?.focus({ preventScroll: true });
+    if (part) document.getElementById("part-name")?.focus({ preventScroll: true });
     if (usb && guidedTest) {
       lessonUsbRef.current?.scrollIntoView({ block: "nearest" });
       return;
     }
     if (!window.matchMedia("(max-width: 979px)").matches) return;
-    if (part) lessonRef.current?.closest("section")?.scrollIntoView({ block: "start" });
+    if (part) lesson?.scrollIntoView({ block: "start" });
     else window.scrollTo({ top: 0 });
   }, [stepId, part, usb, guidedTest]);
   useEffect(() => {
@@ -163,7 +168,8 @@ export function TallerApp() {
       const t = e.target as HTMLElement;
       if (e.altKey || e.ctrlKey || e.metaKey || t.closest("input, select, textarea, dialog, [contenteditable]")) return;
       if (e.key === "Escape" && part) { closeOverlay(); return; }
-      if (overview || t.closest("[tabindex], summary")) return;
+      // El título recibe el foco al navegar, así que no bloquea las flechas.
+      if (overview || t.closest("[tabindex]:not(h1), summary")) return;
       if (e.key === "ArrowRight") move(1);
       if (e.key === "ArrowLeft") move(-1);
     };
@@ -190,7 +196,6 @@ export function TallerApp() {
     setWiring(module);
     swap(panelHash(stepId, { module, test: false }));
   };
-  const showReference = stage.kind === "reference" || stage.kind === "house";
   let stageView: ReactNode;
   switch (stage.kind) {
     case "board": stageView = (
@@ -201,9 +206,9 @@ export function TallerApp() {
               id: "dualmcu",
               label: "DualMCU 3D",
               hint: "Conecta el USB-C. Mantén BOOT, pulsa y suelta RP-RST y luego suelta BOOT para instalar MicroPython.",
-              content: <Viewer3D file="dualmcu.glb" label="DualMCU ONE con conexiones del RP2040" orbit="-65deg 23deg auto">
+              content: <ModelViewer src={cadUrl("dualmcu.glb")} label="DualMCU ONE con conexiones del RP2040" orbit="-65deg 23deg auto">
                 <DualMcuLabels board="rp2" />
-              </Viewer3D>,
+              </ModelViewer>,
             },
             { id: "botones", label: "Botones y puertos", content: <BoardStage board="rp2" /> },
           ]} />
@@ -213,7 +218,7 @@ export function TallerApp() {
     ); break;
     case "reference": stageView = step.id === "shield-3v3" ? (
       <StageTabs key={stepId} tabs={[
-        { id: "modelo", label: "Shield 3D", hint: "En verde, el puente del 5V al 3V3. En rojo, bajo la placa, el pin 5V cortado.", content: <Viewer3D file="shield-3v3.glb" label="Sensor Shield V5 adaptado a 3.3 V" orbit="70deg 55deg auto" /> },
+        { id: "modelo", label: "Shield 3D", hint: "En verde, el puente del 5V al 3V3. En rojo, bajo la placa, el pin 5V cortado.", content: <ModelViewer src={cadUrl("shield-3v3.glb")} label="Sensor Shield V5 adaptado a 3.3 V" orbit="70deg 55deg auto" /> },
         { id: "diagrama", label: "Diagrama", content: <ReferenceStage images={stage.images} /> },
       ]} />
     ) : <ReferenceStage key={stepId} images={stage.images} />; break;
@@ -221,47 +226,36 @@ export function TallerApp() {
     case "house": stageView = <AssemblyStage stepId={stepId} structureStep={structureStep} stage={stage} title={step.title} focus={part} moduleId={selectedModule} onPick={openPart} connectionsPart={viewerConnections} onCloseConnections={() => swap(stepHash(stepId, part))} />; break;
   }
 
+  const guideStart = GUIDE.includes(lastStep) ? lastStep : GUIDE[0]!;
+  const onExtra = (page: Extra) => route.kind === "extra" && route.page === page;
+  const inGuide = route.kind === "step" && !overview;
+  // Los pasos y el editor llenan la ventana; el resto de las páginas se desplaza completa.
+  const fixed = route.kind === "step" || route.page === "codigo";
+
   return (
-    <div className={s.app} data-monitor={route.kind === "extra" && route.page === "serial" ? true : undefined}>
-      <header className={s.topbar}>
-        <a className={s.brand} href={stepHash("piezas")} aria-label="UNIT Smart Home, inicio de la guía">
-          <img src={img("unit-logo.png")} alt="" width="36" height="36" />
-          <span className={s.brandName}>SMART<b>HOME</b></span>
-          <span className={s.brandSub}>UNIT Electronics · Arma y aprende</span>
-        </a>
-        <nav className={s.overviewNav} aria-label="Vistas de la Smart Home">
-          <a href={stepHash("estructura")} aria-current={route.kind === "step" && stepId === "estructura" ? "page" : undefined}>Ensamble 3D</a>
-          <a href={stepHash("piezas")} aria-current={route.kind === "step" && stepId === "piezas" ? "page" : undefined}>Módulos y pruebas</a>
-          <details className={s.resources}>
-            <summary aria-label="Guía paso a paso">Guía<span className={s.guideLongLabel}> paso a paso</span></summary>
-            <div className={s.guideMenu} onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>
-              <ResumeCard last={lastStep} done={progress.done} />
-            </div>
-          </details>
-          <a className={s.houseControl} href="#serial" aria-current={route.kind === "extra" && route.page === "serial" ? "page" : undefined}>Control de la casa</a>
-        </nav>
-        <nav className={s.nav} aria-label="Secciones">
-          {route.kind === "extra" && route.page !== "serial" && <a href={stepHash(stepId)}>← Volver al paso</a>}
-          <button type="button" className={s.tutorialButton} aria-haspopup="dialog" aria-label="¿Eres principiante? Ver tutorial" onClick={() => setShowTutorial(true)}>
-            <span className={s.tutorialPrompt}>¿Eres principiante? </span>Ver tutorial
-          </button>
-          <a href={stepHash("conexiones")} aria-current={route.kind === "step" && stepId === "conexiones" ? "page" : undefined}>Conexiones</a>
-          <a href="#codigo" aria-current={route.kind === "extra" && route.page === "codigo" ? "page" : undefined}>Código</a>
-          <details className={s.resources}>
-            <summary>Recursos</summary>
-            <div className={s.resourceMenu} onClick={(event) => event.currentTarget.closest("details")?.removeAttribute("open")}>
-              <a href="#micropython">MicroPython</a>
-              <a href="#diagnostico">Diagnóstico</a>
-              <a href="#modelos">Modelos 3D</a>
-              <a href={WIKI} target="_blank" rel="noopener noreferrer">Documentación</a>
-              <a href={SHOP} target="_blank" rel="noopener noreferrer">Comprar kit</a>
-              <button type="button" className={s.resourceReset} onClick={() => {
-                if (window.confirm("¿Borrar el progreso guardado de la guía?")) progress.reset();
-              }}>Reiniciar progreso</button>
-            </div>
-          </details>
-        </nav>
-      </header>
+    <div className={`${ui.app} ${s.app}`} data-fixed={fixed || undefined} data-monitor={onExtra("serial") || undefined}>
+      <Topbar logo={img("unit-logo.png")} home={stepHash("piezas")} name={["Smart", "Home"]} navLabel="Vistas de la Smart Home"
+        stages={[
+          { id: "estructura", label: "Ensamble", more: "3D", href: stepHash("estructura"), current: route.kind === "step" && structureOverview },
+          { id: "piezas", label: "Módulos", more: "y pruebas", href: stepHash("piezas"), current: route.kind === "step" && stepId === "piezas" },
+          { id: "guia", label: "Guía", more: "paso a paso", current: inGuide, menu: <ResumeCard last={lastStep} done={progress.done} /> },
+          { id: "control", label: "Control", more: "de la casa", href: "#serial", current: onExtra("serial") },
+        ]}
+        action={
+          <button type="button" className={ui.pill} aria-haspopup="dialog" onClick={() => setShowTutorial(true)}>Ver tutorial</button>
+        }
+        resources={[
+          { label: "Conexiones", href: stepHash("conexiones"), current: route.kind === "step" && stepId === "conexiones" },
+          { label: "Código", href: "#codigo", current: onExtra("codigo") },
+          { label: "MicroPython", href: "#micropython", current: onExtra("micropython") },
+          { label: "Diagnóstico", href: "#diagnostico", current: onExtra("diagnostico") },
+          { label: "Modelos 3D", href: "#modelos", current: onExtra("modelos") },
+          { label: "Documentación", href: WIKI, external: true },
+          { label: "Comprar kit", href: SHOP, external: true },
+          { label: "Reiniciar progreso", onClick: () => {
+            if (window.confirm("¿Borrar el progreso guardado de la guía?")) progress.reset();
+          } },
+        ]} />
 
       {showTutorial && (
         <ManualDialog title="Cómo usar la página de Smart Home" onClose={() => setShowTutorial(false)}>
@@ -280,7 +274,7 @@ export function TallerApp() {
               <p>Selecciona un módulo en la casa 3D o en la lista para consultar sus conexiones y probarlo por separado.</p>
             </li>
             <li>
-              <a href={stepHash(GUIDE.includes(lastStep) ? lastStep.id : GUIDE[0]!.id)}>Guía paso a paso</a>
+              <a href={stepHash(guideStart.id)}>Guía paso a paso</a>
               <p>Síguela para cargar el programa, conectar los módulos y hacer la primera prueba de la casa completa. Marca los pasos terminados para retomar donde te quedaste.</p>
             </li>
             <li>
@@ -293,44 +287,40 @@ export function TallerApp() {
 
       {route.kind === "extra" ? <ExtraPage page={route.page} item={route.item} backStep={stepId} manifest={manifest} /> : (
         <>
-          <main className={s.layout} data-overview={overview || undefined}>
-            <section id="taller-stage" className={`${s.card} ${s.bench}`} aria-label="Taller"
-              data-stage={stage.kind} data-reference={showReference || undefined}>
+          <main className={ui.layout} aria-labelledby={part ? "part-name" : "lesson-title"}>
+            <header className={ui.lessonHead}>
+              {part ? (
+                <>
+                  <button type="button" className={s.back} onClick={closeOverlay}>
+                    <span aria-hidden="true">←</span> {stepId === "piezas" ? "Volver a módulos" : "Volver al paso"} <kbd>Esc</kbd>
+                  </button>
+                  <h1 className={ui.lessonTitle} id="part-name" tabIndex={-1}>{PART_INFO[part].name}</h1>
+                </>
+              ) : overview ? (
+                <>
+                  <p className={ui.eyebrow}>{structureOverview ? "Estructura" : "Kit · DualMCU ONE"}</p>
+                  <h1 className={ui.lessonTitle} id="lesson-title">{step.title}</h1>
+                </>
+              ) : (
+                <StepHeader stage={step.phase} current={index - 1}
+                  steps={GUIDE.map(({ id, title }) => ({ title, href: stepHash(id), done: progress.done.has(id) }))}
+                  action={
+                    <button type="button" className={ui.doneToggle} aria-pressed={progress.done.has(stepId)}
+                      title={progress.done.has(stepId) ? "Vuelve a dejar este paso como pendiente" : "Marca este paso como terminado"}
+                      onClick={() => setDone(stepId, !progress.done.has(stepId))}>
+                      {progress.done.has(stepId) ? "✓ Terminado · Desmarcar" : "Marcar como terminado"}
+                    </button>
+                  } />
+              )}
+            </header>
+
+            <section id="taller-stage" className={`${ui.bench} ${s.bench}`} aria-label="Taller"
+              data-stage={stage.kind} data-overview={overview || undefined}>
               <div className={`${s.stage} ${stage.kind === "board" ? s.stageScroll : ""}`}>{stageView}</div>
             </section>
 
-            <section id="taller-guide" className={`${s.card} ${s.lesson}`} data-part={part ? true : undefined}
-              data-structure={structureOverview || undefined} aria-labelledby={part ? "part-name" : "lesson-title"}>
-              {!part && (
-                <header className={s.lessonHead}>
-                  {!overview && (
-                    <>
-                      <ol className={s.progress} aria-label="Progreso de la guía">
-                        {GUIDE.map((item, i) => {
-                          const done = progress.done.has(item.id);
-                          const label = `Paso ${i + 1}: ${item.title}${done ? " (terminado)" : ""}`;
-                          return (
-                            <li key={item.id}>
-                              <a href={stepHash(item.id)} title={label} aria-label={label}
-                                aria-current={item.id === stepId ? "step" : undefined} data-done={done || undefined} />
-                            </li>
-                          );
-                        })}
-                      </ol>
-                      <div className={s.stepStatus}>
-                        <span className={s.kicker}>{step.phase} · Paso {index - 1} de {GUIDE.length}</span>
-                        <button type="button" className={s.doneToggle} aria-pressed={progress.done.has(stepId)}
-                          title={progress.done.has(stepId) ? "Vuelve a dejar este paso como pendiente" : "Marca este paso como terminado"}
-                          onClick={() => setDone(stepId, !progress.done.has(stepId))}>
-                          {progress.done.has(stepId) ? "✓ Terminado · Desmarcar" : "Marcar como terminado"}
-                        </button>
-                      </div>
-                    </>
-                  )}
-                  <h1 className={s.lessonTitle} id="lesson-title">{step.title}</h1>
-                </header>
-              )}
-              <div className={s.lessonBody} ref={lessonRef} aria-live="polite">
+            <section className={ui.lessonBody} ref={lessonRef} aria-live="polite" aria-label={part ? "Ficha de la pieza" : "Instrucciones"}>
+              <div className={s.lessonContent}>
                 {usb && guidedTest && (
                   <section className={s.lessonUsb} ref={lessonUsbRef} aria-labelledby="lesson-usb-title">
                     <h2 id="lesson-usb-title">{stepId === "enciende" ? "Terminar pruebas USB" : "Pruebas USB del RP2040"}</h2>
@@ -338,48 +328,43 @@ export function TallerApp() {
                   </section>
                 )}
                 {part
-                  ? <PartView key={part} id={part} currentStep={stepId} onBack={closeOverlay} connectionsInViewer={viewerConnections === part}
+                  ? <PartView key={part} id={part} currentStep={stepId} connectionsInViewer={viewerConnections === part}
                       onLoadInViewer={stage.kind === "house" ? () => swap(`${stepHash(stepId, part)}/visor`) : undefined} />
                   : <Lesson key={stepId} step={step} structureStep={structureStep} onStructureStep={setStructureStep} onPart={openPart} onSelectModule={openModule} />}
               </div>
-              {structureOverview && (
-                <footer className={s.lessonFoot}>
-                  <label className={`${s.stepPicker} ${s.structureStepPicker}`}>
-                    <span>Pasos del ensamble</span>
-                    <select value={structureStep ?? ""} onChange={(event) => {
-                      const value = event.currentTarget.value;
-                      setStructureStep(value === "" ? undefined : Number(value));
-                      lessonRef.current?.scrollTo({ top: 0 });
-                    }}>
-                      <option value="">Estructura completa</option>
-                      {STRUCTURE_ASSEMBLY.map(({ label }, index) => (
-                        <option key={index} value={index}>{index + 1}. {label}</option>
-                      ))}
-                    </select>
-                  </label>
-                </footer>
-              )}
-              {!overview && (
-                <footer className={s.lessonFoot}>
-                  <button type="button" className={s.btnGhost} onClick={() => move(-1)} disabled={index === 2}>← Atrás</button>
+            </section>
+
+            <footer className={ui.lessonFoot}>
+              {structureOverview ? (
+                <label className={s.structureStepPicker}>
+                  <span>Pasos del ensamble</span>
+                  <select value={structureStep ?? ""} onChange={(event) => {
+                    const value = event.currentTarget.value;
+                    setStructureStep(value === "" ? undefined : Number(value));
+                    lessonRef.current?.scrollTo({ top: 0 });
+                  }}>
+                    <option value="">Estructura completa</option>
+                    {STRUCTURE_ASSEMBLY.map(({ label }, index) => (
+                      <option key={index} value={index}>{index + 1}. {label}</option>
+                    ))}
+                  </select>
+                </label>
+              ) : overview ? (
+                <>
+                  <a className={ui.btnGhost} href={stepHash("estructura")}>← Ensamble 3D</a>
+                  <a className={ui.btnPrimary} href={stepHash(guideStart.id)}>{guideStart === lastStep ? "Continuar guía" : "Empezar guía"} →</a>
+                </>
+              ) : (
+                <>
+                  <button type="button" className={ui.btnGhost} onClick={() => move(-1)} disabled={index === 2}>← Atrás</button>
                   {index === STEPS.length - 1
-                    ? <button type="button" className={s.btnPrimary} onClick={() => setDone(stepId, true)} disabled={progress.done.has(stepId)}>
+                    ? <button type="button" className={ui.btnPrimary} onClick={() => setDone(stepId, true)} disabled={progress.done.has(stepId)}>
                         {progress.done.has(stepId) ? "✓ Guía terminada" : "Terminar guía"}
                       </button>
-                    : <button type="button" className={s.btnPrimary} onClick={() => move(1)}>Siguiente →</button>}
-                  <label className={s.stepPicker}>
-                    <span className="visually-hidden">Ir al paso de la guía</span>
-                    <select value={stepId} onChange={(event) => go(stepHash(event.target.value))}>
-                      {GUIDE.map((item, i) => (
-                        <option value={item.id} key={item.id}>
-                          {progress.done.has(item.id) ? "✓ " : ""}{i + 1}. {item.title}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                </footer>
+                    : <button type="button" className={ui.btnPrimary} onClick={() => move(1)}>Siguiente →</button>}
+                </>
               )}
-            </section>
+            </footer>
           </main>
 
           {showWiring && assemblyModule && (
@@ -427,70 +412,74 @@ function ExtraPage({ page, item, backStep, manifest }: { page: Extra; item?: str
   const practiceModule = codePart?.module?.id ?? (codePart?.id === "hub" ? "pca" : undefined);
   if (page === "serial") {
     return (
-      <main ref={monitorRef} className={`${s.card} ${s.monitor}`}>
-        <SerialPanel toolbarAction={<FullscreenButton target={monitorRef} inline />} />
+      <main ref={monitorRef} className={s.monitor}>
+        <SerialPanel toolbarAction={<FullscreenButton target={monitorRef} />} />
+      </main>
+    );
+  }
+  if (page === "codigo") {
+    return (
+      <main className={s.codePage}>
+        <header className={s.codeHeader}>
+          <h1>MicroPython</h1>
+          <a href={codePart ? stepHash(backStep, codePart.id) : back}>← Volver {codePart ? "a la pieza" : "a la guía"}</a>
+          <a href="#paso/programa">Instalar MicroPython</a>
+          <button type="button" className={s.codeSources} aria-haspopup="dialog" onClick={() => setShowSources(true)}>Archivos del kit</button>
+        </header>
+        <MicroPythonPage key={item ?? "codigo"} manifest={manifest} view="programas" practice practiceModule={practiceModule}
+          initialBoard={item === "esp32" ? "esp32" : "rp2"} initialMain={item === "rp2040" || item === "esp32"}
+          practicePreview={
+            <div className={s.codeThumbnail} role="group" aria-label="Miniatura 3D">
+              <Casa3D compact assembled={CASA_ALL_STEPS} label="Casa armada en 3D" />
+            </div>
+          } />
+        {showSources && (
+          <ManualDialog title="Archivos del kit" onClose={() => setShowSources(false)}>
+            <FirmwareSources />
+            <p className={s.links}><a href={REPO}>Repositorio GitHub</a><a href={WIKI}>Wiki DevLab</a><a href={SHOP}>Ficha oficial del kit</a></p>
+          </ManualDialog>
+        )}
       </main>
     );
   }
   return (
-    <main className={`${s.card} ${s.extra}`} data-code={page === "codigo" || undefined}>
-      {page !== "codigo" && <a className={s.back} href={back}>← Volver a la guía</a>}
-      {page === "micropython" && (
-        <>
-          <h1 className={s.lessonTitle}>Taller de MicroPython</h1>
-          <MicroPythonPage manifest={manifest} view={item === "firmware" ? "firmware" : "programas"} />
-        </>
-      )}
-      {page === "codigo" && (
-        <>
-          <header className={s.codeHeader}>
-            <h1>MicroPython</h1>
-            {codePart && <a href={stepHash(backStep, codePart.id)}>← Volver a la pieza</a>}
-            <a href="#paso/programa">Instalar MicroPython</a>
-            <button type="button" className={s.codeSources} aria-haspopup="dialog" onClick={() => setShowSources(true)}>Archivos del kit</button>
-          </header>
-          <MicroPythonPage key={item ?? "codigo"} manifest={manifest} view="programas" practice practiceModule={practiceModule}
-            initialBoard={item === "esp32" ? "esp32" : "rp2"} initialMain={item === "rp2040" || item === "esp32"}
-            practicePreview={
-              <div className={s.codeThumbnail} role="group" aria-label="Miniatura 3D">
-                <Casa3D compact assembled={CASA_ALL_STEPS} label="Casa armada en 3D" />
-              </div>
-            } />
-          {showSources && (
-            <ManualDialog title="Archivos del kit" onClose={() => setShowSources(false)}>
-              <FirmwareSources />
-              <p className={s.links}><a href={REPO}>Repositorio GitHub</a><a href={WIKI}>Wiki DevLab</a><a href={SHOP}>Ficha oficial del kit</a></p>
-            </ManualDialog>
-          )}
-        </>
-      )}
-      {page === "diagnostico" && (
-        <>
-          <h1 className={s.lessonTitle}>Diagnóstico</h1>
-          <p className={s.extraLead}>Desconecta la alimentación antes de revisar el cableado.</p>
-          <div className={s.tableWrap}>
-            <table className={s.table}>
-              <thead><tr><th>Síntoma</th><th>Causa probable</th><th>Qué revisar</th></tr></thead>
-              <tbody>{TROUBLE.map((row) => <tr key={row.what}><td>{row.what}</td><td>{row.why}</td><td>{row.fix}</td></tr>)}</tbody>
-            </table>
-          </div>
-          <h2 className={s.extraH}>Conexiones que debes revisar</h2>
-          <div className={s.care}>
-            {DELICATE.map((d) => (
-              <article key={d.id} className={s.careCard}>
-                <img src={img(d.image)} alt={d.title} loading="lazy" />
-                <div><h3>{d.title}</h3><ul>{d.points.map((p) => <li key={p}>{p}</li>)}</ul></div>
-              </article>
-            ))}
-          </div>
-        </>
-      )}
-      {page === "modelos" && (
-        <>
-          <h1 className={s.lessonTitle}>Modelos 3D</h1>
-          <CadBrowser modelId={item} />
-        </>
-      )}
+    <main className={ui.docs}>
+      <article className={ui.article}>
+        <a className={s.backLink} href={back}>← Volver a la guía</a>
+        {page === "micropython" && (
+          <>
+            <h1>Taller de MicroPython</h1>
+            <MicroPythonPage manifest={manifest} view={item === "firmware" ? "firmware" : "programas"} />
+          </>
+        )}
+        {page === "diagnostico" && (
+          <>
+            <h1>Diagnóstico</h1>
+            <p>Desconecta la alimentación antes de revisar el cableado.</p>
+            <div className={ui.tableWrap}>
+              <table>
+                <thead><tr><th>Síntoma</th><th>Causa probable</th><th>Qué revisar</th></tr></thead>
+                <tbody>{TROUBLE.map((row) => <tr key={row.what}><td>{row.what}</td><td>{row.why}</td><td>{row.fix}</td></tr>)}</tbody>
+              </table>
+            </div>
+            <h2>Conexiones que debes revisar</h2>
+            <div className={s.care}>
+              {DELICATE.map((d) => (
+                <article key={d.id} className={s.careCard}>
+                  <img src={img(d.image)} alt={d.title} loading="lazy" />
+                  <div><h3>{d.title}</h3><ul>{d.points.map((p) => <li key={p}>{p}</li>)}</ul></div>
+                </article>
+              ))}
+            </div>
+          </>
+        )}
+        {page === "modelos" && (
+          <>
+            <h1>Modelos 3D</h1>
+            <CadBrowser modelId={item} />
+          </>
+        )}
+      </article>
     </main>
   );
 }

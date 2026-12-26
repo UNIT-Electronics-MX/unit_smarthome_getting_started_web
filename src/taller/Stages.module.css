@@ -12,7 +12,7 @@
   background: var(--tile); border: 1px solid var(--tile-border); border-radius: 12px;
   cursor: pointer; transition: transform .15s, border-color .15s, box-shadow .15s;
 }
-.tile:hover, .tile:focus-visible { transform: translateY(-2px); border-color: var(--yellow-lo); box-shadow: 0 6px 18px rgb(17 24 39 / .1); }
+.tile:hover, .tile:focus-visible { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 6px 18px rgb(17 24 39 / .1); }
 .tileImage {
   display: grid; place-items: center;
   inline-size: 100%; block-size: 92px; border-radius: 8px; background: #fff;
@@ -60,13 +60,13 @@
   padding: 3px; background: #fff; border: 2px solid var(--tile-border);
   border-radius: 8px; cursor: pointer;
 }
-.thumb[aria-pressed="true"] { border-color: var(--navy); background: var(--navy); }
+.thumb[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); }
 .thumb img { display: block; inline-size: 100%; block-size: 100%; border-radius: 4px; object-fit: contain; background: #fff; }
 .thumb span {
   position: absolute; inset-inline-end: 4px; inset-block-end: 4px; border-radius: 4px;
   padding: 2px 5px; background: var(--surface); color: var(--navy); font-size: .8rem; font-weight: 700;
 }
-.thumb[aria-pressed="true"] span { background: var(--navy); color: #fff; }
+.thumb[aria-pressed="true"] span { background: var(--accent); color: var(--accent-on); }
 @media (max-width: 640px) {
   .reference { position: static; inline-size: 100%; grid-template-rows: auto; }
   .reference[data-preview] { grid-template-columns: minmax(0, 1fr); }

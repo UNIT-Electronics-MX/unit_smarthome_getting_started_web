@@ -14,14 +14,7 @@
   overflow: hidden;
   border: 1px solid var(--line);
   border-radius: 12px;
-  /* Fondo de estudio neutro: contrasta con PCB negras, azules y rojas. */
-  background: radial-gradient(ellipse at 50% 38%, #ffffff 0%, #eef1f4 45%, #cfd6de 100%);
 }
-.stage[data-dark] {
-  border-color: #2a3442;
-  background: radial-gradient(ellipse at 50% 38%, #4a5666 0%, #2b3440 55%, #161b22 100%);
-}
-.stage[data-dark] .status { background: #2b3440; color: #d7dee7; border-color: #3c4757; }
 .viewer { display: block; inline-size: 100%; block-size: 100%; --progress-bar-color: var(--copper); }
 .preview { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
 .preview img { display: block; inline-size: min(75%, 450px); block-size: 74%; object-fit: contain; }

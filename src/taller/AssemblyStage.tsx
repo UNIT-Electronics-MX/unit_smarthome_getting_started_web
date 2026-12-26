@@ -13,7 +13,6 @@ import { PartsStage } from "./Stages";
 import { HouseStage } from "./HouseStage";
 import { PART_INFO, partIdOf, type PartId, type Stage } from "./steps";
 import s from "./Taller.module.css";
-import layout from "./Stages.module.css";
 
 type ViewMode = "montaje" | "ilustracion" | "shield" | "pca" | "piezas";
 
@@ -94,7 +93,7 @@ export function AssemblyStage({ stepId, stage, title, focus, moduleId, onPick, s
   const currentStep = stage.lit || stepId === "armado-9" ? undefined : stage.assembled.at(-1);
 
   return (
-    <div className={layout.reference}>
+    <div className={s.assembly}>
       <section className={s.assemblyCanvas} aria-label="Vista del paso">
         <div className={s.modelCanvas} data-view={mode} data-connections={connectionsPart ? true : undefined}>
           {mode === "montaje" && (

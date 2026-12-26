@@ -1,12 +1,12 @@
 .lead { margin: 0 0 12px; color: var(--ink-soft); }
-.h { margin: 18px 0 8px; font: 600 .78rem/1.2 var(--font-body); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.h { margin: 20px 0 10px; font: 600 .72rem/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
 .h4 { margin: 12px 0 4px; font-size: .9rem; }
 .list { margin: 0; padding-inline-start: 18px; display: grid; gap: 6px; }
 .mono { font-family: var(--font-mono); font-size: .8rem; color: var(--ink-soft); }
 
 .rules { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; counter-reset: rule; }
 .rules li { counter-increment: rule; display: grid; grid-template-columns: 30px 1fr; column-gap: 10px; padding: 10px 12px; background: var(--tile); border: 1px solid var(--tile-border); border-radius: 12px; }
-.rules li::before { content: counter(rule); grid-row: span 2; display: grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 9px; background: var(--navy); color: #fff; font: 700 .95rem/1 var(--font-head); }
+.rules li::before { content: counter(rule); grid-row: span 2; display: grid; place-items: center; inline-size: 30px; block-size: 30px; border-radius: 9px; background: var(--accent); color: var(--accent-on); font: 600 .9rem/1 var(--font-mono); }
 .rules strong { font-weight: 700; }
 .rules span { font-size: .9rem; color: var(--muted); }
 
@@ -16,76 +16,72 @@
 .numbered li::before, .steps li::before {
   content: counter(n); position: absolute; inset-inline-start: 0; inset-block-start: 0;
   display: grid; place-items: center; inline-size: 26px; block-size: 26px; border-radius: 50%;
-  background: var(--navy); color: #fff; font: 700 .8rem/1 var(--font-head);
+  background: var(--accent-soft); border: 1px solid var(--accent-line); color: var(--accent-ink); font: 600 .78rem/1 var(--font-mono);
 }
-.steps li::before { background: var(--tile); color: var(--navy); border: 1px solid var(--warm-line); }
 
-.box { margin-block: 12px; padding: 14px; border-radius: 14px; background: var(--tile); border: 1px solid var(--tile-border); border-inline-start: 4px solid var(--accent); }
+.box { margin-block: 12px; padding: 14px; border-radius: 14px; background: var(--tile); border: 1px solid var(--tile-border); border-inline-start: 4px solid var(--box-color, var(--accent)); }
 .box p { margin: 6px 0 10px; }
-.boxEsp { --accent: var(--green); }
-.boxRp { --accent: var(--yellow-lo); }
-.tag { display: inline-block; font: 600 .72rem/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--navy); background: #fff; border: 1px solid var(--warm-line); border-radius: 99px; padding: 5px 9px; }
+.boxEsp { --box-color: var(--green); }
+.tag { display: inline-block; font: 600 .72rem/1 var(--font-body); letter-spacing: .1em; text-transform: uppercase; color: var(--ink); background: #fff; border: 1px solid var(--warm-line); border-radius: 99px; padding: 5px 9px; }
 
 .primary {
   display: inline-flex; align-items: center; gap: 8px; margin-block-start: 12px;
-  padding: 10px 16px; border-radius: 12px; border: 0; cursor: pointer;
-  background: var(--yellow); color: var(--yellow-ink); text-decoration: none;
-  font: 600 .95rem/1.1 var(--font-head); letter-spacing: .03em;
+  min-block-size: 42px; padding: 9px 16px; border-radius: 12px; border: 0; cursor: pointer;
+  background: var(--accent); color: var(--accent-on); text-decoration: none;
+  font: 680 .9rem/1.25 var(--font-head);
 }
-.primary:hover { background: var(--yellow-hi); }
+.primary:hover { background: var(--accent-hover); }
 
 .warn, .note, .tip, .check {
   margin: 12px 0; padding: 10px 12px; border-radius: 12px; font-size: .9rem;
 }
-.warn { background: #fde8e4; color: #7a1f14; border: 1px solid #f3c2b9; }
-.note { background: #f1f3f6; color: var(--navy-deep); border: 1px solid #dde1e7; }
+.warn { background: var(--danger-bg); color: var(--danger-ink); border: 1px solid var(--danger-line); }
+.note { background: var(--tile); color: var(--ink-soft); border: 1px solid var(--card-border); }
 .note a, .check a { color: inherit; font-weight: 700; }
-.tip { background: #fff1e5; color: #6b3200; border: 1px solid #ffd2ad; }
-.check { background: #ddf3ea; color: #0f5a45; border: 1px solid #b6e2d0; }
+.tip { background: var(--accent-soft); color: var(--accent-ink); border: 1px solid var(--accent-line); }
+.check { background: var(--green-soft); color: var(--green-ink); border: 1px solid var(--green-line); }
 
 .hardware { margin-block: 12px; padding: 10px 12px; border-radius: 12px; background: var(--tile); border: 1px dashed var(--warm-line); }
 .hardware p { margin: 6px 0 0; font-size: .9rem; }
 
 .details { margin-block-start: 14px; border: 1px solid var(--tile-border); border-radius: 12px; padding: 10px 12px; background: var(--tile); font-size: .9rem; }
-.details summary { cursor: pointer; font-weight: 700; color: var(--navy); }
+.details summary { cursor: pointer; font-weight: 700; color: var(--ink); }
 
 .chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .chip {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 99px;
   background: #fff; border: 1px solid var(--warm-line); color: var(--ink-soft); cursor: pointer; font: 600 .82rem/1 var(--font-body);
 }
-.chip:hover { border-color: var(--yellow-lo); background: #fff7f0; }
+.chip:hover { border-color: var(--accent); background: var(--accent-soft); }
 .chip span { color: var(--faint); }
 
 .stepWiring {
   display: grid; gap: 9px; min-inline-size: 0; margin-block: 14px 0; padding: 12px;
-  border: 1px solid #bad9ca; border-radius: 12px; background: #eef6ef; color: var(--ink-soft);
+  border: 1px solid var(--card-border); border-radius: 12px; background: var(--tile); color: var(--ink-soft);
 }
 .stepWiring .warn { margin: 0; }
 .moduleList { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .moduleRow {
   display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 6px;
-  padding: 8px 10px; border: 1px solid #cadbd0; border-radius: 9px; background: #fff;
+  padding: 8px 10px; border: 1px solid var(--card-border); border-radius: 10px; background: var(--surface);
 }
-.moduleRow > span { min-inline-size: 0; font-weight: 700; color: var(--navy); }
+.moduleRow > span { min-inline-size: 0; font-weight: 700; color: var(--ink); }
 .moduleRow small { display: block; color: var(--muted); font-size: .8rem; font-weight: 500; }
 .moduleWiring, .moduleTest {
   padding: 7px 10px; border-radius: 8px; cursor: pointer; font: 600 .82rem/1 var(--font-body); white-space: nowrap;
 }
-.moduleWiring { color: var(--navy); border: 1px solid #cadbd0; background: #fff; }
-.moduleWiring:hover { border-color: #195b4a; }
-.moduleTest { color: #fff; border: 1px solid #195b4a; background: #195b4a; }
-.moduleTest:hover { background: #0f4537; }
+.moduleWiring { color: var(--ink-soft); border: 1px solid var(--card-border); background: var(--surface); }
+.moduleWiring:hover { border-color: var(--warm-line); background: var(--tile); }
+.moduleTest { color: var(--accent-on); border: 1px solid var(--accent); background: var(--accent); }
+.moduleTest:hover { border-color: var(--accent-hover); background: var(--accent-hover); }
 
 /* Ficha de pieza */
-.back { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 10px; padding: 6px 10px; border-radius: 10px; border: 1px solid var(--tile-border); background: var(--tile); color: var(--navy); font-weight: 600; cursor: pointer; }
-.back kbd { font: 600 .7rem/1 var(--font-body); padding: 3px 6px; border: 1px solid var(--warm-line); border-block-end-width: 2px; border-radius: 5px; background: #fff; color: var(--muted); }
+.back { display: inline-flex; align-items: center; gap: 8px; margin-block-end: 10px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--card-border); background: var(--surface); color: var(--ink-soft); font-weight: 650; cursor: pointer; }
 .partHead { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-block: 10px 14px; }
 .partHead button { background: #fff; }
 .partHead img { inline-size: 100%; block-size: clamp(120px, 20vh, 200px); object-fit: contain; }
 .partArt { inline-size: 100%; block-size: auto; max-block-size: 180px; }
-.partName { margin: 14px 0 6px; font: 600 1.45rem/1.1 var(--font-head); }
-.where { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--warm-line); font-weight: 600; color: var(--navy); }
+.where { margin: 0; padding: 8px 12px; border-radius: 10px; background: #fff; border: 1px solid var(--warm-line); font-weight: 600; color: var(--ink); }
 
 .mountReferences { display: grid; gap: 8px; }
 .mountReferences figure { margin: 0; }
@@ -109,12 +105,12 @@
   padding: 6px 8px; border: 1px solid var(--warm-line); border-radius: 8px;
   background: var(--surface); color: var(--ink); text-align: start; font: 600 .875rem/1.2 var(--font-body); cursor: pointer;
 }
-.quickParts button:hover, .quickParts button:focus-visible { background: var(--tile); border-color: var(--copper); }
+.quickParts button:hover, .quickParts button:focus-visible { background: var(--accent-soft); border-color: var(--accent); }
 .quickParts img { flex: none; inline-size: 34px; block-size: 34px; object-fit: contain; }
 
 .wiringAction {
-  padding: 7px 11px; border: 1px solid var(--navy); border-radius: 7px;
-  background: var(--navy); color: #fff; font: 600 .88rem/1.25 var(--font-body); cursor: pointer;
+  min-block-size: 38px; padding: 7px 14px; border: 1px solid var(--accent-line); border-radius: 10px;
+  background: var(--accent-soft); color: var(--accent-ink); font: 650 .88rem/1.25 var(--font-body); cursor: pointer;
 }
 .connectionPreview { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
 .connectionModel { block-size: clamp(235px, 52vh, 520px); background: var(--tile); border-radius: 8px; overflow: hidden; }
@@ -129,7 +125,7 @@
   .connectionModel { block-size: 175px; }
 }
 .moduleLater {
-  padding: 7px 10px; border-radius: 8px; border: 1px dashed #b9a36a; background: #fff8e1; color: #5c4300;
+  padding: 7px 10px; border-radius: 8px; border: 1px dashed var(--accent-line); background: var(--accent-soft); color: var(--accent-ink);
   font: 600 .82rem/1 var(--font-body); white-space: nowrap; text-decoration: none;
 }
 .moduleLater:hover { border-style: solid; }

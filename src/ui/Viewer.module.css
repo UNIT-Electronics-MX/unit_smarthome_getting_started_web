@@ -1,0 +1,76 @@
+/* Aspecto común de los visores 3D: fondos, ejes, luz, aviso de carga y pantalla completa. */
+[data-bg="claro"] { --viewer-bg: #edf0f2; --viewer-dot: #697a8c30; --viewer-glow: #fff9; }
+[data-bg="gris"] { --viewer-bg: #b3bbc4; --viewer-dot: #2b344028; --viewer-glow: #fff5; }
+[data-bg="pizarra"] { --viewer-bg: #5d6b7a; --viewer-dot: #ffffff1f; --viewer-glow: #ffffff1f; }
+[data-bg="oscuro"] { --viewer-bg: #1d242d; --viewer-dot: #ffffff17; --viewer-glow: #ffffff14; }
+.canvas {
+  position: relative;
+  isolation: isolate;
+  inline-size: 100%;
+  block-size: 100%;
+  min-block-size: 0;
+  overflow: hidden;
+  container-type: inline-size;
+  background:
+    radial-gradient(ellipse at 50% 42%, var(--viewer-glow), transparent 74%),
+    radial-gradient(circle at 1px 1px, var(--viewer-dot) 1px, transparent 0) 0 0 / 20px 20px,
+    var(--viewer-bg);
+}
+.viewer { display: block; inline-size: 100%; block-size: 100%; --progress-bar-color: var(--accent); }
+.status {
+  position: absolute; inset: auto 12px 10px; inline-size: fit-content; max-inline-size: calc(100% - 24px); margin: auto;
+  padding: 6px 14px; border: 1px solid var(--card-border); border-radius: 999px;
+  background: rgb(255 255 255 / .92); color: var(--ink-soft); box-shadow: var(--shadow-card);
+  text-align: center; font-size: .875rem;
+}
+.fullscreen {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  min-block-size: 40px; margin-inline-start: auto; padding: 7px 14px;
+  border: 1px solid var(--card-border); border-radius: 999px; background: var(--surface); color: var(--ink-soft);
+  font: 650 .8125rem/1.2 var(--font-body); cursor: pointer;
+}
+.fullscreen[data-floating] { position: absolute; z-index: 2; inset-block-start: 10px; inset-inline-end: 10px; box-shadow: var(--shadow-card); }
+.fullscreen:hover { border-color: var(--warm-line); background: var(--tile); }
+.fullscreen svg { inline-size: 17px; block-size: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+/* Ejes: esquina superior derecha, o debajo del botón de pantalla completa. */
+.axes { position: absolute; z-index: 1; inset-block-start: 8px; inset-inline-end: 8px; pointer-events: none; }
+.axes[data-below] { inset-block-start: 56px; }
+.axes svg { display: block; }
+.canvas:is([data-bg="pizarra"], [data-bg="oscuro"]) .axes svg { border-radius: 50%; background: rgb(255 255 255 / .82); }
+
+/* Fondo y luz */
+.look { position: absolute; z-index: 3; inset-block-start: 10px; inset-inline-start: 10px; font: 600 .8125rem/1.2 var(--font-body); }
+.look summary {
+  display: flex; align-items: center; gap: 6px; inline-size: fit-content; min-block-size: 40px; padding: 7px 14px;
+  border: 1px solid var(--card-border); border-radius: 999px; background: var(--surface); color: var(--ink-soft);
+  box-shadow: var(--shadow-card); font-weight: 650; cursor: pointer; list-style: none;
+}
+.look summary::-webkit-details-marker { display: none; }
+.look summary:hover, .look[open] summary { border-color: var(--warm-line); background: var(--tile); }
+.look svg { inline-size: 17px; block-size: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
+.lookPanel {
+  display: grid; gap: 12px; inline-size: 220px; margin-block-start: 6px; padding: 12px;
+  border: 1px solid var(--card-border); border-radius: 14px; background: var(--surface); color: var(--ink-soft);
+  box-shadow: var(--shadow-lift);
+}
+.swatches { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.swatches button {
+  display: grid; justify-items: center; gap: 5px; padding: 6px 0; border: 1px solid transparent; border-radius: 8px;
+  background: none; color: var(--muted); font: 600 .72rem/1 var(--font-body); cursor: pointer;
+}
+.swatches button:hover { background: var(--tile); }
+.swatches button[aria-pressed="true"] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.swatches i { inline-size: 26px; block-size: 26px; border: 1px solid var(--warm-line); border-radius: 50%; background: var(--viewer-bg); }
+.lookPanel label span { display: flex; justify-content: space-between; }
+.lookPanel output { color: var(--muted); font: 12px var(--font-mono); }
+.lookPanel input { inline-size: 100%; margin-block-start: 6px; accent-color: var(--copper); cursor: pointer; }
+.lookReset { justify-self: start; padding: 4px 0; border: 0; background: none; color: var(--accent-ink); font: inherit; cursor: pointer; }
+
+@container (max-width: 480px) {
+  .look summary { padding-inline: 11px; }
+  .look summary span { display: none; }
+  .axes svg { inline-size: 68px; block-size: 68px; }
+  .fullscreen { padding-inline: 9px; }
+  .fullscreen span { display: none; }
+}

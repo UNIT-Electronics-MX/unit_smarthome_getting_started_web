@@ -1,0 +1,407 @@
+/*
+ * Estructura común de las guías UNIT: barra superior, espacio de trabajo, lección, artículos y botones.
+ * Este archivo es idéntico en todos los proyectos. El CSS propio de un producto va junto a sus componentes.
+ * Puntos de quiebre: 760 px (barra compacta), 980 px (columnas) y 1200 px (etiquetas largas).
+ */
+.app {
+  --page-gutter: clamp(12px, 2vw, 28px);
+  --workspace-gutter: clamp(8px, 0.9vw, 16px);
+  --workspace-gap: clamp(8px, 0.9vw, 16px);
+  --panel-padding: clamp(14px, 1.4vw, 22px);
+  --panel-radius: 10px;
+  min-block-size: 100dvh;
+}
+
+/* ---------- Barra superior ---------- */
+.topbar {
+  position: sticky; inset-block-start: 0; z-index: 5;
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 12px 24px;
+  padding: 10px var(--page-gutter);
+  border-block-end: 1px solid var(--card-border);
+  background: rgb(255 255 255 / .86);
+  backdrop-filter: saturate(1.4) blur(10px);
+}
+.brand { display: flex; align-items: center; gap: 10px; color: var(--ink); text-decoration: none; }
+.brand img { border-radius: 9px; border: 1px solid var(--line); background: #fff; }
+.brandName { font: 800 1.02rem/1 var(--font-head); letter-spacing: -.035em; white-space: nowrap; }
+.brandName b { color: var(--accent); font-weight: inherit; }
+
+.overviewNav { display: flex; justify-content: center; align-items: center; gap: 2px; font-size: .875rem; }
+.stageLink {
+  position: relative; display: flex; align-items: center; gap: 8px; min-block-size: 40px;
+  padding: 6px 12px 6px 7px; border: 1px solid transparent; border-radius: 999px;
+  color: var(--muted); text-decoration: none; font-weight: 600; white-space: nowrap; cursor: pointer; list-style: none;
+  transition: background .15s, color .15s;
+}
+.overviewNav > * { position: relative; }
+.overviewNav > * + *::before {
+  content: ""; position: absolute; inset-block-start: calc(50% - .75px); inset-inline-start: -9px; inline-size: 14px; block-size: 1.5px;
+  background: var(--track); border-radius: 2px;
+}
+.stageLink::-webkit-details-marker { display: none; }
+.stageLink:hover, .menu[open] > .stageLink { background: var(--tile); color: var(--ink); }
+.stageLink[aria-current] { border-color: var(--accent-line); background: var(--accent-soft); color: var(--accent-ink); }
+.stageNumber {
+  display: grid; place-items: center; inline-size: 24px; block-size: 24px; flex: none;
+  border-radius: 50%; background: var(--surface); border: 1px solid var(--card-border);
+  color: var(--muted); font: 600 .72rem/1 var(--font-mono);
+}
+.stageLink[aria-current] .stageNumber { background: var(--accent); border-color: var(--accent); color: var(--accent-on); }
+
+.longLabel { display: none; }
+@media (min-width: 1200px) { .longLabel { display: inline; } }
+
+/* Menús desplegables de la barra */
+.menu { position: relative; }
+.menuPanel {
+  position: absolute; z-index: 6; inset: calc(100% + 8px) 0 auto auto;
+  display: grid; min-inline-size: 200px; padding: 6px;
+  background: var(--surface); border: 1px solid var(--card-border); border-radius: 14px;
+  box-shadow: var(--shadow-lift);
+}
+.overviewNav .menuPanel { inset-inline: 0 auto; inline-size: min(320px, calc(100vw - 24px)); padding: 10px; }
+.menuItem {
+  padding: 9px 11px; border: 0; border-radius: 8px; background: none; color: var(--ink);
+  font-size: .9rem; text-align: start; text-decoration: none; cursor: pointer;
+}
+.menuItem:hover, .menuItem[aria-current] { background: var(--tile); }
+
+.topbarEnd { display: flex; align-items: center; justify-self: end; gap: 8px; }
+.pill {
+  display: inline-flex; align-items: center; gap: 7px; list-style: none;
+  border: 1px solid var(--card-border); border-radius: 999px;
+  padding: 8px 14px; color: var(--ink-soft); background: var(--surface);
+  font-size: .875rem; font-weight: 650; line-height: 1.25; white-space: nowrap; text-decoration: none; cursor: pointer;
+}
+.pill:hover { border-color: var(--warm-line); }
+.pill::-webkit-details-marker { display: none; }
+.menu > summary::after, .stepPicker::after {
+  content: ""; inline-size: 6px; block-size: 6px;
+  border-inline-end: 1.5px solid currentColor; border-block-end: 1.5px solid currentColor;
+  transform: translateY(-2px) rotate(45deg);
+}
+.menu[open] > summary::after { transform: translateY(2px) rotate(225deg); }
+
+/* ---------- Etiquetas compartidas ---------- */
+.eyebrow, .sectionLabel {
+  margin: 0 0 10px;
+  color: var(--accent-ink);
+  font: 600 .72rem/1.3 var(--font-mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+}
+.sectionLabel { color: var(--muted); margin-block: 22px 10px; }
+
+/* ---------- Espacio de trabajo: [inventario] | visor | lección ---------- */
+.layout {
+  display: grid;
+  grid-template-areas: "head" "viewer" "body" "foot";
+  grid-template-columns: minmax(0, 1fr);
+  min-block-size: 0;
+  inline-size: 100%;
+  padding: var(--workspace-gutter);
+}
+.bench {
+  grid-area: viewer;
+  min-inline-size: 0;
+  min-block-size: 0;
+  border: 1px solid var(--card-border);
+  border-radius: var(--panel-radius);
+  overflow: hidden;
+  background: var(--viewer-bg);
+  box-shadow: var(--shadow-card);
+}
+.lessonHead, .lessonBody, .lessonFoot {
+  min-inline-size: 0;
+  background: var(--surface);
+  border-inline: 1px solid var(--card-border);
+}
+.lessonHead {
+  grid-area: head; padding: var(--panel-padding) var(--panel-padding) 18px;
+  border-block-start: 1px solid var(--card-border);
+  border-radius: var(--panel-radius) var(--panel-radius) 0 0;
+}
+.lessonTitle {
+  margin: 0;
+  font: 750 clamp(1.4rem, 2vw, 2rem)/1.14 var(--font-head);
+  letter-spacing: -.04em;
+}
+.lessonTitle:focus, .article h1:focus { outline: none; }
+
+.stepHeading { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 16px; align-items: start; }
+.stepBadge {
+  display: grid; place-items: center; inline-size: 58px; block-size: 58px;
+  border-radius: 16px; background: var(--accent); color: var(--accent-on);
+  font: 600 1.45rem/1 var(--font-mono); letter-spacing: -.02em;
+  box-shadow: 0 6px 16px rgb(255 121 0 / .28), inset 0 -3px 0 rgb(0 0 0 / .12);
+}
+.stepPicker {
+  position: relative; display: inline-flex; align-items: center; gap: 7px;
+  margin-block-end: 6px; padding: 2px 0;
+  color: var(--accent-ink); cursor: pointer;
+  font: 600 .72rem/1.3 var(--font-mono); letter-spacing: .12em; text-transform: uppercase;
+}
+.stepPicker:hover { color: var(--accent); }
+.stepPicker:focus-within { outline: var(--focus-ring); outline-offset: 3px; border-radius: 4px; }
+.stepPicker select { position: absolute; inset: 0; inline-size: 100%; opacity: 0; cursor: pointer; }
+.stepPicker option { color: var(--ink); background: var(--surface); text-transform: none; letter-spacing: normal; }
+
+.headActions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; margin-block-start: 12px; }
+.doneToggle {
+  padding: 6px 12px; border: 1px dashed var(--warm-line); border-radius: 999px; background: transparent;
+  color: var(--muted); font: 600 .78rem/1.2 var(--font-body); cursor: pointer;
+}
+.doneToggle:hover { border-style: solid; color: var(--ink); }
+.doneToggle[aria-pressed="true"] { border: 1px solid var(--green-line); background: var(--green-soft); color: var(--green-ink); }
+
+.progress { display: flex; gap: 4px; margin: 18px 0 0; padding: 0; list-style: none; }
+.progress li { flex: 1; }
+.progress a {
+  display: block; block-size: 14px; position: relative;
+}
+.progress a::before {
+  content: ""; position: absolute; inset: 5px 0; border-radius: 3px; background: var(--track);
+  transition: background .2s, inset .15s;
+}
+.progress a:hover::before { inset: 4px 0; background: var(--warm-line); }
+.progress a[data-done]::before { background: var(--green); }
+.progress a[aria-current]::before { background: var(--accent); inset: 4px 0; }
+
+.lessonBody { grid-area: body; min-block-size: 0; padding: 0 var(--panel-padding) var(--panel-padding); border-block-start: 1px solid var(--line); }
+.lessonBody > .sectionLabel:first-child { margin-block-start: 20px; }
+.lessonIntro { margin: 0; color: var(--ink-soft); font-size: 1.02rem; line-height: 1.6; }
+
+.actionList { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: action; }
+.actionList li {
+  position: relative; padding-inline-start: 38px; min-block-size: 26px;
+  color: var(--ink-soft); font-size: 1rem; line-height: 1.55;
+  counter-increment: action;
+}
+.actionList li::before {
+  content: counter(action);
+  position: absolute; inset-inline-start: 0; inset-block-start: 0;
+  display: grid; place-items: center; inline-size: 26px; block-size: 26px;
+  border-radius: 50%; background: var(--accent-soft); border: 1px solid var(--accent-line);
+  color: var(--accent-ink); font: 600 .78rem/1 var(--font-mono);
+}
+
+.stepParts { margin-block: 4px 0; }
+.stepParts ul { display: flex; flex-wrap: wrap; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.stepParts li {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 5px 11px; border: 1px solid var(--card-border); border-radius: 999px;
+  background: var(--tile); font-size: .84rem; font-weight: 550; overflow-wrap: anywhere;
+}
+.stepParts li::before { content: ""; inline-size: 6px; block-size: 6px; border-radius: 50%; background: var(--accent); flex: none; }
+
+.lessonFoot {
+  grid-area: foot; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+  gap: 8px; padding: 14px var(--panel-padding);
+  border-block: 1px solid var(--card-border);
+  border-radius: 0 0 var(--panel-radius) var(--panel-radius);
+}
+/* ---------- Botones ---------- */
+.btnPrimary, .btnGhost, .download {
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-block-size: 44px;
+  padding: 9px 18px; border-radius: 12px; border: 1px solid transparent;
+  font: 680 .9rem/1.25 var(--font-head); text-decoration: none; cursor: pointer;
+  transition: background .15s, box-shadow .15s, transform .1s;
+}
+.btnPrimary { background: var(--accent); color: var(--accent-on); box-shadow: 0 4px 14px rgb(255 121 0 / .3), inset 0 -2px 0 rgb(0 0 0 / .1); }
+.btnPrimary:hover:not(:disabled) { background: var(--accent-hover); }
+.btnPrimary:active, .btnGhost:active { transform: translateY(1px); }
+.btnPrimary:disabled, .btnGhost:disabled { opacity: .45; cursor: default; transform: none; }
+.btnGhost, .download { background: var(--surface); border-color: var(--card-border); color: var(--ink-soft); }
+.btnGhost:hover:not(:disabled), .download:hover { background: var(--tile); border-color: var(--warm-line); }
+.actions {
+  display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+  margin-block-start: 32px; padding-block-start: 20px; border-block-start: 1px solid var(--line);
+}
+.actions > :only-child { margin-inline-start: auto; }
+
+/* ---------- Páginas de documentación ---------- */
+.docs { padding: clamp(14px, 3vw, 36px) var(--page-gutter) 48px; }
+.article {
+  max-inline-size: 1440px; margin-inline: auto; padding: clamp(20px, 3vw, 48px);
+  border: 1px solid var(--card-border); border-radius: var(--panel-radius); background: var(--surface);
+  box-shadow: var(--shadow-card);
+  counter-reset: section;
+}
+.article h1 { margin: 0 0 12px; letter-spacing: -.045em; line-height: 1.1; font-size: clamp(1.75rem, 4vw, 2.7rem); }
+.article h1 + p { font-size: 1.08rem; color: var(--ink-soft); }
+.article > h2 {
+  display: flex; align-items: center; gap: 12px;
+  margin: 40px 0 14px; letter-spacing: -.02em; font-size: clamp(1.12rem, 2vw, 1.38rem);
+  counter-increment: section;
+}
+.article[data-numbered] > h2::before {
+  content: counter(section, decimal-leading-zero);
+  display: grid; place-items: center; inline-size: 34px; block-size: 34px; flex: none;
+  border-radius: 10px; background: var(--accent-soft); border: 1px solid var(--accent-line);
+  color: var(--accent-ink); font: 600 .8rem/1 var(--font-mono); letter-spacing: 0;
+}
+/* Sin especificidad: los componentes que se colocan dentro de un artículo conservan sus propios estilos. */
+:where(.article) :where(p:not([class])) { max-inline-size: 72ch; margin-block: 8px 16px; }
+.article > ol, .article > ul { max-inline-size: 72ch; }
+/* Solo listas de texto: las que llevan clase (progreso, pasos) controlan su propio espaciado. */
+.article :is(ol, ul):not([class]) > li + li { margin-block-start: .3rem; }
+.documentSplit { display: grid; gap: 20px; align-items: start; margin-block: 16px; }
+.documentSplit ol { margin-block: 0; }
+
+.numbered { display: grid; gap: 12px; margin-block: 16px 20px; padding: 0; list-style: none; counter-reset: num; }
+.numbered li {
+  position: relative; padding: 12px 14px 12px 56px;
+  border: 1px solid var(--line); border-radius: 12px; background: var(--tile);
+  counter-increment: num; line-height: 1.55;
+}
+.numbered li::before {
+  content: counter(num);
+  position: absolute; inset-inline-start: 14px; inset-block-start: 11px;
+  display: grid; place-items: center; inline-size: 28px; block-size: 28px;
+  border-radius: 50%; background: var(--accent); color: var(--accent-on); font: 600 .8rem/1 var(--font-mono);
+}
+
+.tip {
+  margin-block: 18px; padding: 14px 18px 14px 20px; max-inline-size: 78ch;
+  border: 1px solid var(--green-line); border-inline-start: 4px solid var(--green); border-radius: 12px;
+  background: var(--green-soft);
+}
+.tip strong { display: block; margin-block-end: 2px; color: var(--green-ink); font-size: .92rem; }
+.article .tip p { margin: 0; color: var(--ink-soft); }
+.tip[data-tone="warn"] { border-color: var(--accent-line); border-inline-start-color: var(--accent); background: var(--accent-soft); }
+.tip[data-tone="warn"] strong { color: var(--accent-ink); }
+
+.gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.gallery > button, .illustration > button {
+  overflow: hidden; border: 1px solid var(--card-border); border-radius: 14px;
+  --thumbnail-ratio: 4 / 3; --thumbnail-padding: 8px 8px 22px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.gallery > button:hover, .illustration > button:hover { border-color: var(--accent); box-shadow: var(--shadow-card); }
+.article .gallery { margin-block: 20px; }
+.illustration { margin: 0; }
+.illustration figcaption { margin-block-start: 8px; color: var(--muted); font-size: .8125rem; }
+
+.tableWrap { overflow-x: auto; border: 1px solid var(--card-border); border-radius: 14px; }
+.tableWrap table { inline-size: 100%; border-collapse: collapse; text-align: start; font-size: .94rem; }
+.tableWrap th, .tableWrap td { padding: 10px 14px; border-block-end: 1px solid var(--line); text-align: start; vertical-align: top; }
+.tableWrap th {
+  background: var(--tile); color: var(--muted);
+  font: 600 .72rem/1.3 var(--font-mono); letter-spacing: .1em; text-transform: uppercase;
+}
+.tableWrap td:first-child { font-weight: 650; }
+.tableWrap tr:last-child td { border-block-end: 0; }
+
+/* ---------- Etapas paso a paso (Piezas, Arduino, Pruebas) ---------- */
+.article.lesson { padding: 0; overflow: clip; }
+.lessonCardHead { padding: clamp(20px, 2.6vw, 36px) clamp(20px, 3vw, 48px) 20px; border-block-end: 1px solid var(--line); }
+.lessonCardHead .progress { max-inline-size: 720px; }
+.lessonCardBody { padding: clamp(20px, 2.6vw, 36px) clamp(20px, 3vw, 48px); min-block-size: 320px; }
+.lessonCardBody > .lessonIntro { max-inline-size: 72ch; margin-block-end: 22px; font-size: 1.06rem; }
+.lessonCardBody > .numbered { margin-block-start: 0; }
+.lessonCardFoot {
+  position: sticky; inset-block-end: 0; z-index: 2;
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px;
+  padding: 14px clamp(20px, 3vw, 48px);
+  border-block-start: 1px solid var(--line);
+  background: rgb(255 255 255 / .94); backdrop-filter: blur(8px);
+}
+
+@media (max-width: 640px) {
+  .lessonCardFoot { flex-wrap: nowrap; }
+  .lessonCardFoot .btnPrimary { flex: 1; text-align: center; }
+  .nextTitle { display: none; }
+}
+
+.code {
+  margin: 0; padding: 18px 20px; overflow: auto; max-block-size: 560px; min-inline-size: 0;
+  border-radius: 14px; background: var(--code-block-bg); color: var(--code-block-ink);
+  font-size: .82rem; line-height: 1.65; box-shadow: var(--shadow-card);
+}
+/* ---------- Responsivo ---------- */
+/* En pantallas anchas los pasos numerados sueltos se reparten en columnas. */
+@media (min-width: 1200px) {
+  .article > .numbered { max-inline-size: none; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+}
+@media (min-width: 760px) {
+  .documentSplit { grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: 28px; }
+  .gallery[data-wide] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 980px) {
+  .layout {
+    grid-template-columns: minmax(0, 1fr) clamp(340px, 31vw, 460px);
+    grid-template-areas: "viewer head" "viewer body" "viewer foot";
+    grid-template-rows: auto 1fr auto;
+    column-gap: var(--workspace-gap);
+  }
+  .layout[data-inventory] {
+    grid-template-columns: clamp(220px, 18vw, 290px) minmax(0, 1fr) clamp(340px, 29vw, 460px);
+    grid-template-areas: "inventory viewer head" "inventory viewer body" "inventory viewer foot";
+  }
+  .bench { min-block-size: 520px; }
+  .lessonHead, .lessonBody, .lessonFoot { box-shadow: var(--shadow-card); clip-path: inset(-30px -30px 0 -30px); }
+  .lessonBody { clip-path: inset(0 -30px); }
+  .lessonFoot { clip-path: inset(0 -30px -30px -30px); }
+}
+@media (min-width: 980px) and (min-height: 550px) {
+  .app[data-fixed] { block-size: 100dvh; display: grid; grid-template-rows: auto minmax(0, 1fr); }
+  .layout { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .bench { min-block-size: 0; }
+  .lessonBody { overflow-y: auto; overscroll-behavior: contain; }
+}
+@media (max-width: 979px) {
+  .bench {
+    scroll-margin-top: 112px;
+    block-size: clamp(285px, max(43svh, 58vw), 520px);
+    margin-block-end: var(--workspace-gap);
+  }
+  .lessonHead { margin-block-end: var(--workspace-gap); border: 0; padding: 6px 2px; background: transparent; }
+  .lessonBody { padding-block-start: 2px; border-block-start: 1px solid var(--card-border); border-radius: var(--panel-radius) var(--panel-radius) 0 0; }
+  .lessonFoot {
+    position: sticky; z-index: 1; inset-block-end: 0;
+    padding-block-end: max(10px, env(safe-area-inset-bottom));
+  }
+  .stepBadge { inline-size: 48px; block-size: 48px; border-radius: 13px; font-size: 1.2rem; }
+}
+@media (min-width: 760px) and (max-width: 979px) {
+  .topbar { column-gap: 12px; }
+  /* Con un botón extra en la barra, los números de las etapas ya no caben. */
+  .topbar[data-action] .stageNumber, .topbar[data-action] .overviewNav > * + *::before { display: none; }
+  .topbar[data-action] .stageLink { padding-inline: 12px; }
+}
+@media (max-width: 759px) {
+  .topbar { grid-template-columns: 1fr auto; gap: 8px; padding-block: 8px; }
+  .overviewNav { position: relative; grid-row: 2; grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .overviewNav > * + *::before { display: none; }
+  .overviewNav > .menu { position: static; }
+  .stageLink { justify-content: center; gap: 5px; padding: 4px; line-height: 1.15; white-space: normal; }
+  .stageNumber { inline-size: 20px; block-size: 20px; font-size: .65rem; }
+}
+@media (max-width: 560px) {
+  /* El número va sobre la etiqueta: cada etapa usa todo el ancho de su columna. */
+  .overviewNav { gap: 4px; }
+  .stageLink { flex-direction: column; gap: 2px; padding: 3px 2px; border-radius: 12px; font-size: .78rem; white-space: nowrap; }
+  .stageNumber { inline-size: 18px; block-size: 18px; }
+  .menu > .stageLink::after { display: none; }
+}
+@media (max-width: 430px) {
+  .brand { gap: 7px; }
+  .brand img { inline-size: 30px; block-size: 30px; }
+  .topbarEnd { gap: 6px; }
+  .pill { padding: 8px 10px; font-size: .8rem; }
+}
+@media (max-width: 360px) {
+  .topbar[data-action] .brand img { display: none; }
+  .stageLink { font-size: .75rem; }
+  .eyebrow, .stepPicker { letter-spacing: .04em; }
+  .lessonFoot { padding-inline: 10px; }
+  .lessonFoot > :is(a, button) { padding-inline: 9px; font-size: .82rem; }
+}
+/* Teléfono en horizontal: la barra y el pie no se quedan fijos para no tapar el contenido. */
+@media (max-height: 549px) {
+  .topbar { position: relative; }
+  .lessonFoot, .lessonCardFoot { position: static; }
+}
