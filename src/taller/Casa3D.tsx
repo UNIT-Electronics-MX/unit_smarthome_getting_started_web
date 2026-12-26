@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState, type PointerEvent } from "react";
+import type { ModelViewerElement } from "@google/model-viewer";
 import { CASA_HIDDEN, CASA_PART_NODES, casaMatches, casaSegment, casaStepOf } from "@/content/casa";
 import type { StructureSelection } from "@/content/physicalAssembly";
 import { cadUrl } from "@/content/cad";
@@ -7,6 +8,7 @@ import type { PartId } from "./steps";
 import { FullscreenButton } from "@/ui/FullscreenButton";
 import { ViewerAxes } from "@/ui/ViewerAxes";
 import { ViewerLook, useViewerLook } from "@/ui/ViewerLook";
+import { ViewerZoom } from "@/ui/ViewerZoom";
 
 // model-viewer no expone visibilidad ni cajas por nodo; usamos su escena de three.js interna.
 // Probado con @google/model-viewer 4.4.0 (versión fija en package.json). Si cambia, se muestra la casa completa.
@@ -236,7 +238,7 @@ export function Casa3D({ assembled, current, focus = [], back, label, onPick, on
   onPickStructure?: (selection: StructureSelection) => void;
 }) {
   const look = useViewerLook();
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<ModelViewerElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const pointerStart = useRef<(Point & { id: number }) | null>(null);
   const [engine, setEngine] = useState<ModelStatus>("loading");
@@ -372,6 +374,7 @@ export function Casa3D({ assembled, current, focus = [], back, label, onPick, on
         loading: "eager",
       })}
       {!compact && <ViewerAxes viewer={ref} ready={model === "ready"} below />}
+      <ViewerZoom viewer={ref} ready={model === "ready"} />
       {model !== "ready" && (
         <p className={s.status} role="status">
           {status === "error" ? "3D no disponible" : compact ? "Cargando 3D…" : "Cargando la casa en 3D (5 MB)…"}

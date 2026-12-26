@@ -1,4 +1,5 @@
 import { createElement, useEffect, useRef, useState } from "react";
+import type { ModelViewerElement } from "@google/model-viewer";
 import {
   CAD_MODELS, COMPONENT_CAD, SHIELD_COMMUNITY_MODEL, SHIELD_PINOUT, cadPreview, cadUrl, type CadId, type CadModel,
 } from "@/content/cad";
@@ -9,15 +10,9 @@ import { ManualDialog } from "@/ui/ManualDialog";
 import buttons from "@/ui/ManualButton.module.css";
 import { ViewerAxes } from "@/ui/ViewerAxes";
 import { ViewerLook, useViewerLook } from "@/ui/ViewerLook";
+import { ViewerZoom } from "@/ui/ViewerZoom";
 import viewerStyles from "@/ui/Viewer.module.css";
 import s from "./CadBrowser.module.css";
-
-interface ViewerElement extends HTMLElement {
-  cameraOrbit: string;
-  cameraTarget: string;
-  fieldOfView: string;
-  jumpCameraToGoal: () => void;
-}
 
 function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: boolean }) {
   const front = id === "pca9685" ? 180 : 0;
@@ -28,7 +23,7 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
   // El MDF claro de la casa se distingue mejor sobre fondo oscuro.
   const fallback = id === "casa" ? "oscuro" : undefined;
   const look = useViewerLook(fallback);
-  const ref = useRef<ViewerElement>(null);
+  const ref = useRef<ModelViewerElement>(null);
 
   useEffect(() => {
     let disposed = false;
@@ -98,6 +93,7 @@ function Model({ id, label, showTitle }: { id: CadId; label: string; showTitle: 
           </div>
         )}
         <ViewerAxes viewer={ref} ready={ready} />
+        <ViewerZoom viewer={ref} ready={ready} />
       </div></div>
       {ready && <p className={s.help}>Arrastra para girar y usa el zoom para acercarte.</p>}
     </>

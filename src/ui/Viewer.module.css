@@ -1,4 +1,4 @@
-/* Aspecto común de los visores 3D: fondos, ejes, luz, aviso de carga y pantalla completa. */
+/* Aspecto común de los visores 3D: fondos, ejes, luz y controles de vista. */
 [data-bg="claro"] { --viewer-bg: #edf0f2; --viewer-dot: #697a8c30; --viewer-glow: #fff9; }
 [data-bg="gris"] { --viewer-bg: #b3bbc4; --viewer-dot: #2b344028; --viewer-glow: #fff5; }
 [data-bg="pizarra"] { --viewer-bg: #5d6b7a; --viewer-dot: #ffffff1f; --viewer-glow: #ffffff1f; }
@@ -32,6 +32,17 @@
 .fullscreen[data-floating] { position: absolute; z-index: 2; inset-block-start: 10px; inset-inline-end: 10px; box-shadow: var(--shadow-card); }
 .fullscreen:hover { border-color: var(--warm-line); background: var(--tile); }
 .fullscreen svg { inline-size: 17px; block-size: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+
+.zoom {
+  position: absolute; z-index: 2; inset-block-end: 10px; inset-inline-end: 10px;
+  display: flex; gap: 6px;
+}
+.zoom button {
+  display: grid; place-items: center; inline-size: 44px; block-size: 44px; padding: 0;
+  border: 1px solid var(--card-border); border-radius: 999px; background: var(--surface); color: var(--ink-soft);
+  box-shadow: var(--shadow-card); font: 650 1.25rem/1 var(--font-body); cursor: pointer; touch-action: manipulation;
+}
+.zoom button:hover { border-color: var(--warm-line); background: var(--tile); }
 
 /* Ejes: esquina superior derecha, o debajo del botón de pantalla completa. */
 .axes { position: absolute; z-index: 1; inset-block-start: 8px; inset-inline-end: 8px; pointer-events: none; }

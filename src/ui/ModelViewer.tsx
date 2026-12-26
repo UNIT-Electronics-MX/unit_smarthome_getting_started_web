@@ -1,7 +1,9 @@
 import { createElement, useEffect, useRef, useState, type ReactNode } from "react";
+import type { ModelViewerElement } from "@google/model-viewer";
 import { FullscreenButton } from "./FullscreenButton";
 import { ViewerAxes } from "./ViewerAxes";
 import { ViewerLook, useViewerLook } from "./ViewerLook";
+import { ViewerZoom } from "./ViewerZoom";
 import s from "./Viewer.module.css";
 
 /** Visor de un GLB. `src` es la URL completa del modelo. */
@@ -13,7 +15,7 @@ export function ModelViewer({ src, label, orbit = "35deg 50deg auto", children }
   children?: ReactNode;
 }) {
   const look = useViewerLook();
-  const ref = useRef<HTMLElement>(null);
+  const ref = useRef<ModelViewerElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
   const [engine, setEngine] = useState<"loading" | "ready" | "error">("loading");
   const [model, setModel] = useState<"loading" | "ready" | "error">("loading");
@@ -62,6 +64,7 @@ export function ModelViewer({ src, label, orbit = "35deg 50deg auto", children }
         loading: "eager",
       }, children)}
       <ViewerAxes viewer={ref} ready={model === "ready"} below />
+      <ViewerZoom viewer={ref} ready={model === "ready"} />
       {model !== "ready" && (
         <p className={s.status} role="status">
           {engine === "error" || model === "error" ? "No se pudo cargar el modelo 3D." : "Cargando modelo 3D…"}
