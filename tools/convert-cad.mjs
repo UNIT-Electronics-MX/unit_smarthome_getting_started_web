@@ -106,13 +106,16 @@ function toGltf(id, meshes, zUp) {
 
 async function convert(id, source, destination) {
   const zUp = id !== "pca9685";
+  const finerCurves = id === "hub" || id === "oled";
+  const linearDeflection = finerCurves ? 0.04 : 0.12; // mm
+  const angularDeflection = finerCurves ? 0.16 : 0.55; // rad
   const draw = process.env.UNIT_OCCT_DRAW;
   if (draw) {
     const commands = [
       "pload MODELING OCAFKERNEL XDE",
       "ReadStep pcb $env(UNIT_STEP_INPUT)",
       "XGetOneShape shape pcb",
-      "incmesh shape 0.12 -angular 32 -parallel 1",
+      `incmesh shape ${linearDeflection} -angular ${finerCurves ? 9.2 : 32} -parallel 1`,
       `WriteGltf pcb $env(UNIT_GLB_OUTPUT) -systemCoordSys ${zUp ? "Zup" : "Yup"} -mergeFaces 1`,
     ];
     execFileSync(draw, ["-b", "-c", commands.join("\n")], {
@@ -126,8 +129,8 @@ async function convert(id, source, destination) {
   const result = occt.ReadStepFile(await readFile(source), {
     linearUnit: "millimeter",
     linearDeflectionType: "absolute_value",
-    linearDeflection: 0.12,
-    angularDeflection: 0.55,
+    linearDeflection,
+    angularDeflection,
   });
   if (!result.success || !result.meshes.length) throw new Error(`No se pudo leer ${source}`);
   await io.write(destination, toGltf(id, result.meshes, zUp));
